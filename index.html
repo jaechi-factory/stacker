@@ -1246,8 +1246,8 @@
       core.drawBlock(ctx, b.x, y, b.w, blockColor(b.y), false);
     }
 
-    // 내 최고 기록 선 (같은 규칙·같은 모드 기록이 있을 때만)
-    if (bestAtStart > 0) {
+    // 내 최고 기록 선 (같은 규칙·같은 모드 기록이 있을 때만). 난이도 칸이 떠 있는 대기 화면에서는 숨긴다(칸·안내와 겹침,  결정 2026-12-18)
+    if (bestAtStart > 0 && readyPick.hidden) {
       const ly = layerScreenY(bestAtStart);
       if (ly < 76) {
         if (!bestPassed) core.drawPinned(ctx, W, 108, `최고 ${bestAtStart}층까지 ${Math.max(0, bestAtStart - floors)}층 남음`);
