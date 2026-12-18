@@ -76,7 +76,6 @@
 
   /* 판 끝 카드 */
   #result .seed-dialog__content { position: relative; }
-  #resClose { position: absolute; top: var(--seed-dimension-x4); right: var(--seed-dimension-x4); }
   #result .res-floors { font-size: 78px; /* 큰 숫자는 그림처럼 고정 */ font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; margin-right: 4px; }
   #result .seed-dialog__title { display: flex; align-items: baseline; }
   #result .seed-dialog__title .unit { font-size: var(--seed-font-size-t11); font-weight: 800; }
@@ -169,8 +168,7 @@
   <div class="seed-dialog__positioner">
     <div class="seed-dialog__backdrop"></div>
     <div class="seed-dialog__content seed-dialog__content--size_medium">
-      <div class="seed-dialog__header" data-show-close-button>
-        <button id="resClose" class="touch44 seed-action-button seed-action-button--variant_neutralWeak seed-action-button--size_small seed-action-button--layout_withText seed-action-button--size_small-layout_withText" type="button"><svg class="seed-action-button__prefix-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>닫기</button>
+      <div class="seed-dialog__header">
         <h2 class="seed-dialog__title" id="resTitle"><span class="res-floors" id="resFloors">0</span><span class="unit">층</span></h2>
         <p class="seed-dialog__description" id="resDesc"></p>
       </div>
@@ -343,7 +341,7 @@
   function syncReadyPick() {
     const on = state === 'ready' || state === 'demo';
     readyPick.hidden = !on;
-    modeTag.hidden = state !== 'play';               // 왼쪽 위 난이도 버튼은 판 중에만(결정: 같은 정보를 두 번 보이지 않기)
+    modeTag.hidden = state !== 'play';               // 왼쪽 위 난이도 버튼은 판 중에만( 결정 2026-12-18: 같은 정보를 두 번 보이지 않기)
     if (!on) return;
     if (!readyBuilt) { readyBuilt = true; buildPick(readyModes, 'readyMode', core.MODE_ORDER.map(k => ({ value: k, text: core.MODES[k].name })), mode, pickReady); }
     readyModes.querySelectorAll('input').forEach(i => { i.checked = i.value === mode; });
@@ -781,7 +779,7 @@
   }
 
   // 판 끝: 기록을 자동으로 갱신하고, 흔들림이 지난 뒤 SEED 카드로 결과를 보여 준다
-  let overTimer = null, resultAt = 0;
+  let overTimer = null, resultAt = 0, readyAt = -Infinity;   // readyAt 을 0 으로 두면 페이지가 열린 뒤 0.4초 동안의 누르기가 막힌다
   const OVER_DELAY = () => (reduceMotion ? 0 : 450);
   async function gameOver() {
     stopMusic();
@@ -835,16 +833,17 @@
     }
   }
   shareBtn.addEventListener('click', doShare);
-  // 닫기(닫기 버튼·Esc만): 카드를 닫고 처음 대기 화면으로. 기록은 판 끝에서 이미 저장됐다.
-  // 카드 바깥을 눌러서는 닫지 않는다(판 끝 순간 연달아 누르던 손가락이 결과를 건너뛰지 않게)
-  function closeToReady() {
+  // 카드에서 대기 화면으로: 다시 해보기·Esc. 닫기 버튼은 뺐다( 결정 2026-12-18 — 다시 해보기와 같은 곳으로 가는 버튼이 둘이 됨). 기록은 판 끝에서 이미 저장됐다.
+  // 카드 바깥을 눌러서는 닫지 않는다( 결정 — 판 끝 순간 연달아 누르던 손가락이 결과를 건너뛰지 않게)
+  // 다시 해보기도 같은 대기 화면으로 간다( 결정 2026-12-18: 난이도 칸을 펴 둔 채 기다림). msg 는 화면 읽기 프로그램에 알릴 글
+  function closeToReady(msg) {
     if (state !== 'over') return;
     reset();                                   // 새 판·0층·최고 기록 선 갱신·카드 닫힘
     showTip('화면을 누르면 시작해요', '', W / 2, layerScreenY(1) - 24, 0);
     canvas.focus({ preventScroll: true });
-    say('카드를 닫았어요. 화면을 누르면 새 판이 시작돼요');
+    readyAt = performance.now();               // 판 끝에 연달아 누르던 손이 대기 화면을 건너뛰지 않게(input 참고)
+    say(msg || '카드를 닫았어요. 화면을 누르면 새 판이 시작돼요');
   }
-  document.getElementById('resClose').addEventListener('click', closeToReady);
   result.addEventListener('cancel', e => { e.preventDefault(); closeToReady(); });
 
   // ============ 소리 ============
@@ -874,7 +873,7 @@
     crown: [['정상', 24], ['한겨울', 20], ['초코', 16], ['유성', 13], ['반딧불', 9], ['이슬', 6]],
   };
   const exampleRows = m => EXAMPLE_RANKS[m].map(([name, floors], i) => ({ name, floors, at: 1000 + i, ruleset: core.RULESET }));
-  // 결정: 난이도는 첫 판 전부터 고를 수 있다. 기본이 미리 골라져 있어 그냥 시작해도 된다
+  //  결정(2026-12-18): 난이도는 첫 판 전부터 고를 수 있다. 기본이 미리 골라져 있어 그냥 시작해도 된다
   const unlocked = () => true;
 
   function mkListItem(opts) {      // { prefix, title, detail, suffix(Node|string), highlight }
@@ -1180,8 +1179,12 @@
   // ============ 입력 ============
   // 게임판(canvas)만 입력을 받는다. HUD·카드·버튼은 canvas 의 형제라 눌러도 게임판으로 가지 않는다.
   //  대기 → 첫 입력은 판 시작(놓지 않음) / 플레이 → 블록 놓기 / 판 끝 → 아무 일도 없음
+  const READY_GUARD = 400;                         // 판 끝 카드에서 대기 화면으로 온 뒤 이 시간(ms) 안의 누르기는 무시
   function input() {
-    if (state === 'demo' || state === 'ready') startRound();
+    if (state === 'demo' || state === 'ready') {
+      if (performance.now() - readyAt < READY_GUARD) return;   // 카드를 닫은 직후의 누르기는 시작으로 치지 않는다
+      startRound();
+    }
     else if (state === 'play') drop();
   }
 
@@ -1212,8 +1215,7 @@
   againBtn.addEventListener('click', () => {
     if (state !== 'over') return;
     if (performance.now() - resultAt < 500) return;   // 판 끝에 스페이스·엔터를 이어 누르던 손이 카드를 읽기 전에 새 판을 열지 않게
-    closeDialog(result);
-    startRound();
+    closeToReady('다시 해볼 준비가 됐어요. 난이도를 고르거나 화면을 누르면 시작돼요');
   });
 
   // ============ 루프 ============
@@ -1330,8 +1332,8 @@
   frame();
   canvas.focus({ preventScroll: true });
 
-  // 소개 페이지의 '바로 시작' (?start=1): 시범 없이 난이도 칸이 펼쳐진 대기 화면으로 열고, 주소에서 지운다.
-  // 저장된 값을 먼저 읽은 뒤 연다. 화면을 누르면 고른 난이도로 시작한다(결정: 시작할 때 난이도 칸을 펴 둔다).
+  // 소개 페이지의 '게임 시작' (?start=1): 시범 없이 난이도 칸이 펼쳐진 대기 화면으로 열고, 주소에서 지운다.
+  // 저장된 값을 먼저 읽은 뒤 연다. 화면을 누르면 고른 난이도로 시작한다( 결정 2026-12-18: 시작할 때 난이도 칸을 펴 둔다).
   loadPrefs().then(() => {
     if (/[?&]start=1\b/.test(location.search)) {
       markSeen();                               // 소개를 거쳤으니 시범은 건너뛴다

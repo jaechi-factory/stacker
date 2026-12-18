@@ -107,7 +107,7 @@
 </main>
 <div class="dock">
   <div class="wrap">
-    <a class="seed-action-button seed-action-button--variant_brandSolid seed-action-button--size_large seed-action-button--layout_withText seed-action-button--size_large-layout_withText go" href="../?start=1">바로 시작</a>
+    <a class="seed-action-button seed-action-button--variant_brandSolid seed-action-button--size_large seed-action-button--layout_withText seed-action-button--size_large-layout_withText go" href="../?start=1">게임 시작</a>
     <button id="shareBtn" class="seed-action-button seed-action-button--variant_neutralWeak seed-action-button--size_large seed-action-button--layout_withText seed-action-button--size_large-layout_withText" type="button">공유하기</button>
   </div>
   <div class="wrap">
@@ -136,7 +136,7 @@
     const h = document.createElement('h2'); h.textContent = sc.title;
     const pic = document.createElement('div'); pic.className = 'pair';
     el.append(h, pic);
-    if (sc.line) { const p = document.createElement('p'); p.textContent = sc.line; el.append(p); }   // 순위 칸은 설명 없음
+    if (sc.line) { const p = document.createElement('p'); p.textContent = sc.line; el.append(p); }   // 순위 칸은 설명 없음( 결정)
     box.appendChild(el);
     cells.push({ sc, el, pic, canvases: [], btn: null, visible: false, size: 0, left: 0 });
   }

@@ -296,7 +296,7 @@
     text(ctx, '내 최고 기록', m.x + 18, m.y + 26, 18, COLORS.dim, 'left', 600);
     text(ctx, '34층', m.x + 18, m.y + (compact ? 68 : 68), 36, COLORS.ink, 'left', 800);
     const bt = compact ? { x: m.x + 150, y: m.y + 46, w: 146, h: 42 } : { x: m.x + 18, y: m.y + 102, w: m.w - 36, h: 44 };
-    // 그림 속 버튼은 테두리만 그려 아래 진짜 '바로 시작' 버튼(노랑 채움)과 구별한다
+    // 그림 속 버튼은 테두리만 그려 아래 진짜 '게임 시작' 버튼(노랑 채움)과 구별한다
     ctx.save(); ctx.beginPath(); ctx.roundRect(bt.x + 1, bt.y + 1, bt.w - 2, bt.h - 2, 10);
     ctx.fillStyle = done ? 'rgba(238,241,248,.08)' : 'rgba(255,226,122,.08)'; ctx.fill();
     ctx.lineWidth = 2; ctx.strokeStyle = done ? 'rgba(238,241,248,.3)' : COLORS.gold; ctx.stroke(); ctx.restore();
