@@ -1,0 +1,91 @@
+/* STACKER 테마 — SEED 색 변수를 원작 색으로 덮어쓴다. 게임·소개 페이지가 함께 불러온다.
+   불러오는 순서: vendor/seed/base.min.css → recipes → 이 파일 → 페이지 전용 <style>.
+   SEED 어두운 모드 값이 같은 선택자에 있어서 base 뒤에 와야 이긴다. */
+
+:root[data-seed-color-mode=dark-only],
+:root [data-seed-color-mode=dark-only] {
+  /* 브랜드(원래 당근 주황) → 원작 노랑. 9개 모두 덮어써서 주황이 나오지 않게 한다 */
+  --seed-color-bg-brand-solid: #ffe27a;
+  --seed-color-bg-brand-solid-pressed: #f2d061;
+  --seed-color-fg-on-brand-solid: #1a1405;
+  --seed-color-fg-brand: #ffe27a;
+  --seed-color-fg-brand-contrast: #ffe27a;
+  --seed-color-bg-brand-weak: rgba(255, 226, 122, .14);
+  --seed-color-bg-brand-weak-pressed: rgba(255, 226, 122, .22);
+  --seed-color-stroke-brand-solid: #ffe27a;
+  --seed-color-stroke-brand-weak: rgba(255, 226, 122, .45);
+  /* 바탕·패널·글자 */
+  --seed-color-bg-layer-default: #10141f;
+  --seed-color-bg-layer-floating: #171c2b;
+  --seed-color-fg-neutral: #eef1f8;
+  --seed-color-fg-neutral-muted: rgba(238, 241, 248, .82);
+  --seed-color-fg-neutral-subtle: rgba(238, 241, 248, .68);
+  --seed-color-fg-placeholder: rgba(238, 241, 248, .55);
+  --seed-color-bg-neutral-weak: rgba(238, 241, 248, .12);
+  --seed-color-bg-neutral-weak-pressed: rgba(238, 241, 248, .18);
+  --seed-color-stroke-neutral-weak: rgba(238, 241, 248, .45);
+  --seed-color-bg-overlay: rgba(12, 16, 26, .6);
+  --seed-color-bg-neutral-solid: #eef1f8;
+  --seed-color-fg-on-neutral-solid: #10141f;
+  /* 민트 */
+  --seed-color-fg-positive: #7ee0a8;
+  --seed-color-fg-positive-contrast: #7ee0a8;
+  --seed-color-bg-positive-weak: rgba(126, 224, 168, .14);
+  --seed-color-stroke-positive-weak: rgba(126, 224, 168, .45);
+  /* 글꼴 */
+  --seed-font-family: 'Pretendard Variable', 'Pretendard', 'Apple SD Gothic Neo', 'Segoe UI', 'Malgun Gothic', sans-serif;
+}
+
+/* 부분 덮어쓰기 — 그 컴포넌트 안에서만 */
+.seed-segmented-control__root {
+  --seed-color-palette-gray-00: rgba(238, 241, 248, .22);
+  --seed-color-palette-gray-100: rgba(238, 241, 248, .16);
+}
+.seed-bottom-sheet__content,
+.seed-dialog__content {
+  --seed-color-bg-layer-default: var(--seed-color-bg-layer-floating);
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  background: #10141f;
+  color: #eef1f8;
+  word-break: keep-all; overflow-wrap: anywhere;   /* 한국어는 낱말 단위로 줄을 바꾼다 */
+  font-family: 'Pretendard Variable', 'Pretendard', 'Apple SD Gothic Neo', 'Segoe UI', 'Malgun Gothic', sans-serif;
+}
+button { font-family: inherit; }
+
+/* <dialog> 브라우저 기본 모양 지우기. 뒷덮개는 SEED backdrop 이 그린다 */
+dialog.seed-host {
+  border: 0; padding: 0; background: transparent; color: inherit;
+  max-width: none; max-height: none; width: 100%; height: 100%;
+  overflow: visible;
+}
+dialog.seed-host::backdrop { background: transparent; }
+
+/* 스크린리더 전용 글 */
+.sr-only {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap; border: 0; padding: 0; margin: -1px;
+}
+
+/* 아이콘 버튼은 높이 40px 그대로 두고 터치 영역만 44px 로 넓힌다 */
+.touch44 { position: relative; }
+.touch44::before { content: ''; position: absolute; inset: -2px; }
+.seed-action-button--size_small.touch44::before { inset: -4px; }   /* 높이 36 → 누르는 영역 44 */
+
+/* 움직임 줄이기: 고른 recipe 에는 이 규칙이 없어서 여기서 끈다 */
+@media (prefers-reduced-motion: reduce) {
+  [class*='seed-'], [class*='seed-']::before, [class*='seed-']::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+.snack-slot { position: fixed; pointer-events: none; }
+.snack-slot > * { pointer-events: auto; }
+
+/* SEED 시트·대화상자 일부가 word-break: normal 로 되돌려 한국어 낱말이 중간에서 끊긴다 — 낱말 단위로 맞춘다 */
+.seed-dialog__content, .seed-dialog__content *,
+.seed-bottom-sheet__content, .seed-bottom-sheet__content * { word-break: keep-all; overflow-wrap: anywhere; }

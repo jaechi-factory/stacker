@@ -1,0 +1,1378 @@
+<!DOCTYPE html>
+<html lang="ko" data-seed-color-mode="dark-only">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'">
+<link rel="icon" href="data:,">
+<title>STACKER</title>
+<link rel="stylesheet" href="vendor/seed/base.min.css">
+<link rel="stylesheet" href="vendor/seed/recipes/action-button.css">
+<link rel="stylesheet" href="vendor/seed/recipes/dialog.css">
+<link rel="stylesheet" href="vendor/seed/recipes/text-input.css">
+<link rel="stylesheet" href="vendor/seed/recipes/field.css">
+<link rel="stylesheet" href="vendor/seed/recipes/snackbar.css">
+<link rel="stylesheet" href="vendor/seed/recipes/snackbar-region.css">
+<link rel="stylesheet" href="vendor/seed/recipes/bottom-sheet.css">
+<link rel="stylesheet" href="vendor/seed/recipes/list-item.css">
+<link rel="stylesheet" href="vendor/seed/recipes/switch.css">
+<link rel="stylesheet" href="vendor/seed/recipes/switchmark.css">
+<link rel="stylesheet" href="vendor/seed/recipes/segmented-control.css">
+<link rel="stylesheet" href="vendor/seed/recipes/tabs.css">
+<link rel="stylesheet" href="vendor/seed/recipes/callout.css">
+<link rel="stylesheet" href="vendor/seed/recipes/accordion.css">
+<link rel="stylesheet" href="vendor/seed/recipes/field-label.css">
+<link rel="stylesheet" href="vendor/pretendard/pretendardvariable-dynamic-subset.css">
+<link rel="stylesheet" href="theme.css">
+<style>
+  html, body { overflow: hidden; -webkit-user-select: none; user-select: none; }
+  body { touch-action: manipulation; }
+  #wrap { position: relative; width: 100%; height: 100%; }
+  canvas { display: block; width: 100%; height: 100%; cursor: pointer; touch-action: manipulation; }
+  canvas:focus-visible { outline: 3px solid var(--seed-color-stroke-focus-ring); outline-offset: -3px; }
+
+  /* HUD: 컨테이너는 입력을 통과시키고 버튼만 받는다 */
+  #hud {
+    position: absolute; top: 0; left: 0; right: 0;
+    padding: var(--seed-dimension-x4) var(--seed-dimension-x5);
+    display: flex; justify-content: space-between; align-items: flex-start;
+    pointer-events: none; color: #eef1f8;
+  }
+  #hud button { pointer-events: auto; }
+  #hudLeft { display: flex; flex-direction: column; gap: 9px; align-items: flex-start; }
+  #floors {
+    font-size: 64px; font-weight: 700; line-height: 1;
+    font-variant-numeric: tabular-nums;
+    text-shadow: 0 2px 24px rgba(0,0,0,.35);
+    transition: transform .12s ease-out; transform-origin: left center;
+  }
+  #floors .unit { font-size: var(--seed-font-size-t7); font-weight: 700; margin-left: 4px; }
+  #floors.pop { transform: scale(1.18); }
+  #modeTag[hidden] { display: none; }
+  #modeTag { font-weight: 700; }
+  #menuClose::before { content: ''; position: absolute; inset: -8px; }   /* 28px 닫기 → 누르는 영역 44px (SEED 가 이미 absolute 로 놓은 버튼) */
+  #hudRight { display: flex; gap: var(--seed-dimension-x2); }
+  #hudRight svg { width: 20px; height: 20px; }
+  #soundBtn[aria-pressed=true] .off, #soundBtn[aria-pressed=false] .on { display: none; }
+
+  /* 안내 한 줄: 게임판 위 글 상자. 입력은 통과시킨다 */
+  #tip {
+    position: absolute; left: 50%; top: 0; transform: translate(-50%, -100%);
+    max-width: min(18em, calc(100% - 32px)); padding: var(--seed-dimension-x2) var(--seed-dimension-x3); border-radius: var(--seed-radius-r2);
+    background: rgba(12,16,26,.82); color: #eef1f8; text-align: center;
+    font-size: var(--seed-font-size-t5); line-height: var(--seed-line-height-t5); font-weight: 500;
+    pointer-events: none; opacity: 0; transition: opacity .2s;
+  }
+  #tip.show { opacity: 1; }
+  /* 대기 화면 가운데 난이도 칸("화면을 누르면 시작해요" 위). 판이 시작되면 사라진다 */
+  .ready-pick { position: absolute; left: 50%; transform: translateX(-50%); width: min(100% - var(--seed-dimension-x10), 360px);
+    display: flex; flex-direction: column; gap: var(--seed-dimension-x2); padding: var(--seed-dimension-x3); border-radius: var(--seed-radius-r4);
+    background: rgba(12,16,26,.78); box-shadow: inset 0 0 0 1px rgba(238,241,248,.1); }
+  .ready-pick[hidden] { display: none; }
+  .ready-pick__label { font-size: var(--seed-font-size-t4); line-height: var(--seed-line-height-t4); font-weight: 700; color: var(--seed-color-fg-neutral-muted); padding-inline: var(--seed-dimension-x1); }
+  #tip b { font-weight: 700; }
+  #tip small { display: block; margin-top: 2px; font-size: var(--seed-font-size-t4); color: var(--seed-color-fg-neutral-subtle); }
+  @media (prefers-reduced-motion: reduce) { #tip { transition: none; } }
+
+  /* 판 끝 카드 */
+  #result .seed-dialog__content { position: relative; }
+  #resClose { position: absolute; top: var(--seed-dimension-x4); right: var(--seed-dimension-x4); }
+  #result .res-floors { font-size: 78px; /* 큰 숫자는 그림처럼 고정 */ font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; margin-right: 4px; }
+  #result .seed-dialog__title { display: flex; align-items: baseline; }
+  #result .seed-dialog__title .unit { font-size: var(--seed-font-size-t11); font-weight: 800; }
+  #result .seed-dialog__body { display: flex; flex-direction: column; gap: var(--seed-dimension-x2); }
+  #result .seed-dialog__body p { font-size: var(--seed-font-size-t5); line-height: var(--seed-line-height-t5); color: var(--seed-color-fg-neutral); }
+  #result .seed-dialog__body p.stat { font-size: var(--seed-font-size-t4); line-height: var(--seed-line-height-t4); color: var(--seed-color-fg-neutral-muted); }
+  #result .seed-dialog__footer .seed-action-button { white-space: normal; height: auto; min-height: 52px; }
+  #result .seed-dialog__body p.warn { color: var(--seed-color-fg-neutral); }
+  #result .seed-dialog__footer { gap: var(--seed-dimension-x2); }
+  #shareManual[hidden] { display: none; }
+  .snack-slot { position: fixed; }
+  /* 메뉴 시트 */
+  #menu .seed-bottom-sheet__content { touch-action: auto; }
+  #menu .seed-bottom-sheet__body { padding-bottom: var(--seed-dimension-x4); gap: var(--seed-dimension-x4); touch-action: pan-y; }
+  #menu .seed-bottom-sheet__footer { display: flex; flex-direction: column; gap: var(--seed-dimension-x2); padding: var(--seed-dimension-x3) var(--seed-dimension-spacing-x-global-gutter) var(--seed-dimension-x4); }
+  #menu .seed-bottom-sheet__footer[hidden], #menu section[hidden] { display: none; }
+  #menu section { display: flex; flex-direction: column; gap: var(--seed-dimension-x4); }
+  .m-list { list-style: none; display: flex; flex-direction: column; margin-inline: calc(var(--seed-dimension-spacing-x-global-gutter) * -1); }
+  .m-list > li { list-style: none; }
+  .m-group { display: flex; flex-direction: column; gap: var(--seed-dimension-x2); }
+  .m-note { text-wrap: pretty; font-size: var(--seed-font-size-t4); line-height: var(--seed-line-height-t4); color: var(--seed-color-fg-neutral-muted); }
+  .m-note[hidden], #modeStart[hidden], .seed-segmented-control__root[hidden] { display: none; }
+  .m-chev { color: var(--seed-color-fg-neutral-subtle); font-size: var(--seed-font-size-t8); line-height: 1; }
+  .m-hidden-input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; margin: 0; cursor: pointer; }
+  .seed-segmented-control__item { min-width: 0; min-height: 44px; padding-inline: var(--seed-dimension-x2); }
+  .seed-segmented-control__item span { white-space: nowrap; }   /* '어려움'이 낱말 중간에서 끊기지 않게 */
+  .seed-segmented-control__item input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+  #pRules .rule { display: flex; flex-direction: column; gap: var(--seed-dimension-x2); padding-bottom: var(--seed-dimension-x4); }
+  #pRules .rule p { white-space: pre-line; }   /* 설명 속 줄바꿈(\n)을 살린다 */
+  #pRules h3 { font-size: var(--seed-font-size-t6); line-height: var(--seed-line-height-t6); font-weight: 700; }
+  #pRules .pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--seed-dimension-x2); }
+  /* 좁은 화면은 두 그림을 위아래로: 그림 속 글자가 작아지지 않게 */
+  @media (max-width: 559px) { #pRules .pair { grid-template-columns: minmax(0, 1fr); gap: var(--seed-dimension-x3); } }
+  #pRules figure { display: flex; flex-direction: column; gap: var(--seed-dimension-x1_5); }
+  #pRules canvas { width: 100%; aspect-ratio: 300 / 190; border-radius: var(--seed-radius-r3); cursor: default; outline: 1px solid rgba(238,241,248,.08); outline-offset: -1px; }   /* 그림 바탕이 시트와 같은 색이라 가장자리만 옅게 */
+  #pRules figcaption { font-size: var(--seed-font-size-t3); color: var(--seed-color-fg-neutral-subtle); text-align: center; }
+  .m-tabs { margin-inline: calc(var(--seed-dimension-spacing-x-global-gutter) * -1); }
+  #rankPanel { padding: var(--seed-dimension-x2) var(--seed-dimension-spacing-x-global-gutter) 0; }
+  #menu .seed-bottom-sheet__footer button[hidden] { display: none; }
+  #rankList .rk { min-width: 28px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--seed-color-fg-neutral-muted); }
+  #rankList .seed-list-item__suffix, #rankMine .seed-list-item__suffix { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--seed-color-fg-neutral); }
+  #rankMine { margin-bottom: var(--seed-dimension-x2); }
+  #rankMine .m-empty { padding: var(--seed-dimension-x3) var(--seed-dimension-spacing-x-global-gutter); display: flex; flex-direction: column; gap: var(--seed-dimension-x2); }
+  #oldBox summary { list-style: none; cursor: pointer; }
+  #oldBox summary::-webkit-details-marker { display: none; }
+  #oldBox .old-h { padding: var(--seed-dimension-x2) var(--seed-dimension-spacing-x-global-gutter) 0; font-size: var(--seed-font-size-t3); color: var(--seed-color-fg-neutral-subtle); font-weight: 700; }
+  #pubErr { color: var(--seed-color-fg-critical); }
+  #pubErr[hidden] { display: none; }
+  #publish .seed-dialog__body { display: flex; flex-direction: column; gap: var(--seed-dimension-x2); }
+  #publish .seed-dialog__footer { gap: var(--seed-dimension-x2); }
+  @media (min-width: 1024px) and (min-height: 560px) {
+    #menu .seed-bottom-sheet__positioner { align-items: center; }
+    #menu .seed-bottom-sheet__content::after { display: none; }
+    #menu .seed-bottom-sheet__content { flex: 0 1 480px; border-radius: var(--seed-radius-r6); max-height: min(80vh, 720px); }
+  }
+  #menu .seed-bottom-sheet__body { flex: 1 1 auto; min-height: 0; }
+  @media (prefers-reduced-motion: reduce) {
+    #floors.pop { transform: none; }
+  }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="game" tabindex="0" aria-label="STACKER 게임판. 누르거나 스페이스바·엔터를 누르면 시작해요. 그다음부터는 누를 때마다 움직이는 블록이 그 자리에 놓여요."></canvas>
+  <div id="readyPick" class="ready-pick" hidden>
+    <p class="ready-pick__label" id="readyPickLabel">난이도</p>
+    <div class="seed-segmented-control__root" data-ssr id="readyModes" role="radiogroup" aria-labelledby="readyPickLabel"></div>
+  </div>
+  <div id="hud">
+    <div id="hudLeft">
+      <div id="floors"><span id="floorsNum">0</span><span class="unit">층</span></div>
+      <button id="modeTag" class="touch44 seed-action-button seed-action-button--variant_neutralWeak seed-action-button--size_medium seed-action-button--layout_withText seed-action-button--size_medium-layout_withText" type="button" hidden>난이도 · <span class="mode-name"></span></button>
+    </div>
+    <div id="hudRight">
+      <button id="soundBtn" class="touch44 seed-action-button seed-action-button--variant_neutralWeak seed-action-button--size_medium seed-action-button--layout_iconOnly seed-action-button--size_medium-layout_iconOnly" type="button" aria-label="소리" aria-pressed="false">
+        <svg class="on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/><path d="M19 6a8.5 8.5 0 0 1 0 12"/></svg>
+        <svg class="off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M17 9l5 6M22 9l-5 6"/></svg>
+      </button>
+      <button id="menuBtn" class="touch44 seed-action-button seed-action-button--variant_neutralWeak seed-action-button--size_medium seed-action-button--layout_iconOnly seed-action-button--size_medium-layout_iconOnly" type="button" aria-label="메뉴">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+    </div>
+  </div>
+  <div id="tip" role="status" aria-live="polite"></div>
+  <div id="live" class="sr-only" aria-live="polite"></div>
+  <div class="seed-snackbar-region snack-slot" id="snackMain"></div>
+</div>
+
+<dialog id="result" class="seed-host" aria-labelledby="resTitle" aria-describedby="resDesc">
+  <div class="seed-dialog__positioner">
+    <div class="seed-dialog__backdrop"></div>
+    <div class="seed-dialog__content seed-dialog__content--size_medium">
+      <div class="seed-dialog__header" data-show-close-button>
+        <button id="resClose" class="touch44 seed-action-button seed-action-button--variant_neutralWeak seed-action-button--size_small seed-action-button--layout_withText seed-action-button--size_small-layout_withText" type="button"><svg class="seed-action-button__prefix-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>닫기</button>
+        <h2 class="seed-dialog__title" id="resTitle"><span class="res-floors" id="resFloors">0</span><span class="unit">층</span></h2>
+        <p class="seed-dialog__description" id="resDesc"></p>
+      </div>
+      <div class="seed-dialog__body" id="resBody"></div>
+      <div class="seed-dialog__footer">
+        <button id="again" class="seed-action-button seed-action-button--variant_brandSolid seed-action-button--size_large seed-action-button--layout_withText seed-action-button--size_large-layout_withText" type="button">다시 해보기</button>
+        <button id="shareBtn" class="seed-action-button seed-action-button--variant_neutralWeak seed-action-button--size_large seed-action-button--layout_withText seed-action-button--size_large-layout_withText" type="button">친구에게 공유하기</button>
+        <div class="seed-field__root" id="shareManual" hidden>
+          <div class="seed-field__header"><span class="seed-field__description" id="shareManualLabel">이 주소를 복사해 보내 주세요</span></div>
+          <label class="seed-text-input__root seed-text-input__root--variant_outline seed-text-input__root--variant_outline-size_large"><input class="seed-text-input__value seed-text-input__value--variant_outline-size_large seed-text-input__value--size_large" id="shareManualInput" readonly aria-labelledby="shareManualLabel"></label>
+        </div>
+        <div class="seed-snackbar-region snack-slot" id="snackResult"></div>
+      </div>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="menu" class="seed-host" aria-labelledby="menuTitle">
+  <div class="seed-bottom-sheet__positioner" id="menuPos">
+    <div class="seed-bottom-sheet__backdrop seed-bottom-sheet__backdrop--skipAnimation_false" data-snap-points="false"></div>
+    <div class="seed-bottom-sheet__content seed-bottom-sheet__content--skipAnimation_false" data-snap-points="false">
+      <div class="seed-bottom-sheet__header seed-bottom-sheet__header--headerAlign_left">
+        <h2 class="seed-bottom-sheet__title seed-bottom-sheet__title--headerAlign_left" data-show-close-button id="menuTitle">메뉴</h2>
+        <button class="seed-bottom-sheet__closeButton" id="menuClose" type="button" aria-label="닫기"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      </div>
+      <div class="seed-bottom-sheet__body" id="menuBody">
+        <section id="pMain">
+          <ul class="m-list">
+            <li class="seed-list-item__root"><button class="seed-list-item__content" id="goRules" type="button"><span class="seed-list-item__title">규칙 보기</span><span class="seed-list-item__detail">언제 누르는지, 무엇이 잘리는지 그림으로 봐요</span></button><span class="seed-list-item__suffix m-chev" aria-hidden="true">›</span></li>
+            <li class="seed-list-item__root"><button class="seed-list-item__content" id="goRank" type="button"><span class="seed-list-item__title">전체 순위</span><span class="seed-list-item__detail">예시 기록과 내 기록을 비교해요</span></button><span class="seed-list-item__suffix m-chev" aria-hidden="true">›</span></li>
+            <li class="seed-list-item__root"><label class="seed-list-item__content" for="soundSwitch"><span class="seed-list-item__title">소리</span><span class="seed-list-item__detail">음악과 효과음을 함께 켜고 꺼요</span></label>
+              <span class="seed-list-item__suffix"><span class="seed-switch__root seed-switch__root--size_24" id="soundSwitchRoot"><input type="checkbox" role="switch" id="soundSwitch" class="m-hidden-input"><span class="seed-switchmark__root seed-switchmark__root--size_24 seed-switchmark__root--tone_brand"><span class="seed-switchmark__thumb seed-switchmark__thumb--size_24 seed-switchmark__thumb--tone_brand"></span></span></span></span></li>
+          </ul>
+          <div class="m-group">
+            <div class="seed-field-label__root seed-field-label__root--weight_bold" id="trackLabel">배경 음악</div>
+            <div class="seed-segmented-control__root" data-ssr id="trackPick" role="radiogroup" aria-labelledby="trackLabel"></div>
+          </div>
+          <div class="m-group">
+            <div class="seed-field-label__root seed-field-label__root--weight_bold" id="modeLabel">난이도</div>
+            <div class="seed-segmented-control__root" data-ssr data-defer="1" id="modePick" role="radiogroup" aria-labelledby="modeLabel"></div>
+            <p class="m-note" id="modeNote"></p>
+            <button class="seed-action-button seed-action-button--variant_neutralWeak seed-action-button--size_large seed-action-button--layout_withText seed-action-button--size_large-layout_withText" id="modeStart" type="button" hidden>한 판 하기</button>
+          </div>
+        </section>
+        <section id="pRules" hidden>
+          <div id="ruleList"></div>
+        </section>
+        <section id="pRank" hidden>
+          <div class="seed-callout__root seed-callout__root--tone_neutral"><div class="seed-callout__content"><p class="seed-callout__description seed-callout__description--tone_neutral">다른 사람의 기록은 예시예요. 순위에 올린 내 기록은 이 기기에서만 보여요.</p></div></div>
+          <div class="seed-tabs__root seed-tabs__root--size_medium seed-tabs__root--contentLayout_hug m-tabs">
+            <div class="seed-tabs__list seed-tabs__list--size_medium seed-tabs__list--triggerLayout_fill" role="tablist" aria-label="난이도" id="rankTabs"></div>
+            <div class="seed-tabs__content" data-ssr data-selected role="tabpanel" id="rankPanel">
+              <div id="rankMine"></div>
+              <p class="m-note" id="rankWarn" hidden>올린 이름이 다음 방문에 남지 않을 수 있어요</p>
+              <ol class="m-list" id="rankList"></ol>
+              <details class="seed-accordion__item seed-accordion__item--variant_inline" id="oldBox" hidden>
+                <summary class="seed-accordion__trigger seed-accordion__trigger--variant_inline seed-accordion__trigger--size_medium"><span class="seed-accordion__title seed-accordion__title--size_medium">예전 점수 기록</span><span class="seed-accordion__suffixIcon seed-accordion__suffixIcon--size_medium m-chev" aria-hidden="true">⌄</span></summary>
+                <div class="seed-accordion__content" id="oldContent" style="--collapsible-content-height:auto"><div class="seed-accordion__body" id="oldBody"></div></div>
+              </details>
+            </div>
+          </div>
+        </section>
+      </div>
+      <div class="seed-bottom-sheet__footer" id="menuFoot" hidden>
+        <button class="seed-action-button seed-action-button--variant_brandSolid seed-action-button--size_large seed-action-button--layout_withText seed-action-button--size_large-layout_withText" id="rulesDone" type="button" hidden>게임으로 돌아가기</button>
+        <button class="seed-action-button seed-action-button--variant_neutralWeak seed-action-button--size_large seed-action-button--layout_withText seed-action-button--size_large-layout_withText" id="rankBack" type="button" hidden>메뉴로 돌아가기</button>
+      </div>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="publish" class="seed-host" aria-labelledby="pubTitle" aria-describedby="pubDesc">
+  <div class="seed-dialog__positioner">
+    <div class="seed-dialog__backdrop"></div>
+    <div class="seed-dialog__content seed-dialog__content--size_medium">
+      <div class="seed-dialog__header">
+        <h2 class="seed-dialog__title" id="pubTitle">순위에 올리기</h2>
+        <p class="seed-dialog__description" id="pubDesc"></p>
+      </div>
+      <div class="seed-dialog__body">
+        <div class="seed-field__root">
+          <div class="seed-field__header"><label class="seed-field-label__root seed-field-label__root--weight_bold" for="pubName">공개할 이름</label></div>
+          <label class="seed-text-input__root seed-text-input__root--variant_outline seed-text-input__root--variant_outline-size_large" id="pubRoot"><input class="seed-text-input__value seed-text-input__value--variant_outline-size_large seed-text-input__value--size_large" id="pubName" maxlength="12" autocomplete="off" aria-describedby="pubErr"></label>
+          <div class="seed-field__footer"><span class="seed-field__errorMessage" id="pubErr" role="alert" hidden></span><span class="seed-field__characterCountArea"><span class="seed-field__characterCount" id="pubCount">0</span><span class="seed-field__maxCharacterCount">/12</span></span></div>
+        </div>
+      </div>
+      <div class="seed-dialog__footer">
+        <button class="seed-action-button seed-action-button--variant_brandSolid seed-action-button--size_large seed-action-button--layout_withText seed-action-button--size_large-layout_withText" id="pubGo" type="button">이 이름으로 올리기</button>
+        <button class="seed-action-button seed-action-button--variant_neutralWeak seed-action-button--size_large seed-action-button--layout_withText seed-action-button--size_large-layout_withText" id="pubClose" type="button">닫기</button>
+      </div>
+    </div>
+  </div>
+</dialog>
+
+<script src="stacker-core.js"></script>
+<script>
+(() => {
+  const core = window.StackerCore;
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  const floorsEl = document.getElementById('floors');
+  const floorsNum = document.getElementById('floorsNum');
+  const modeTag = document.getElementById('modeTag');
+  const result = document.getElementById('result');
+  const resFloors = document.getElementById('resFloors');
+  const resDesc = document.getElementById('resDesc');
+  const resBody = document.getElementById('resBody');
+  const shareBtn = document.getElementById('shareBtn');
+  const shareManual = document.getElementById('shareManual');
+  const shareManualInput = document.getElementById('shareManualInput');
+  const soundBtn = document.getElementById('soundBtn');
+  const menuBtn = document.getElementById('menuBtn');
+  const againBtn = document.getElementById('again');
+  const live = document.getElementById('live');
+  const tipEl = document.getElementById('tip');
+  const debug = /[?&]debug\b/.test(location.search);
+
+  const rm = matchMedia('(prefers-reduced-motion: reduce)');
+  let reduceMotion = rm.matches;
+  rm.addEventListener('change', () => { reduceMotion = rm.matches; });
+
+  let W, H, dpr;
+  function resize() {
+    dpr = Math.min(devicePixelRatio || 1, 2);
+    // 확대해도 바뀌지 않는 값을 쓴다
+    W = document.documentElement.clientWidth; H = document.documentElement.clientHeight;
+    canvas.width = W * dpr; canvas.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  resize();
+  addEventListener('resize', resize);
+
+  // 스크린리더에 사건을 글로 알린다 (층수 변화는 알리지 않는다)
+  function say(text) { live.textContent = ''; setTimeout(() => { live.textContent = text; }, 30); }
+
+  // ============ 저장소 ============
+  // window.storage(아티팩트) → localStorage → 실패하면 조용히 무시. 새 키는 모두 stacker2- 로 시작한다.
+  const BEST_KEY = 'stacker2-best', MODE_KEY = 'stacker2-mode', SEEN_KEY = 'stacker2-seen', TIPS_KEY = 'stacker2-tips', SOUND_KEY = 'stacker2-sound';
+  let seen = false;                // 시범을 보여 줬거나 판을 시작한 적 있음
+  let tips = {};                   // { cut, over, firstRound } 처음 안내를 한 번만
+  let best = {};                   // { "v2:base": { floors, combo, perfects, at } … }
+  let mode = core.DEFAULT_MODE;
+  const D = () => core.MODES[mode];
+  const store = {
+    async get(k) {
+      if (window.storage && window.storage.get) {
+        try { const r = await window.storage.get(k); return r ? r.value : null; } catch (e) { return null; }
+      }
+      try { return localStorage.getItem(k); } catch (e) { return null; }
+    },
+    async set(k, v) {        // 저장했으면 true, 막혔으면 false (조용히 넘어간다)
+      if (window.storage && window.storage.set) {
+        try { await window.storage.set(k, v); return true; } catch (e) { return false; }
+      }
+      try { localStorage.setItem(k, v); return true; } catch (e) { return false; }
+    }
+  };
+
+  // 지금 난이도를 층수 아래 버튼으로 늘 보여 준다. 누르면 메뉴의 난이도 고르기로 간다
+  function updateHUD() {
+    syncReadyPick();
+    const l = modeTag.querySelector('.mode-name');
+    l.textContent = D().name; l.style.color = core.MODE_COLOR[mode];
+    modeTag.setAttribute('aria-label', '난이도 ' + D().name + ', 바꾸기');
+  }
+
+  // 대기 화면 난이도 칸: 대기·시범 상태에서만 보이고, 고르는 손길은 판을 시작하지 않는다(칸은 게임판의 형제라 입력이 게임판으로 가지 않음)
+  const readyPick = document.getElementById('readyPick'), readyModes = document.getElementById('readyModes');
+  let readyBuilt = false;
+  function syncReadyPick() {
+    const on = state === 'ready' || state === 'demo';
+    readyPick.hidden = !on;
+    modeTag.hidden = state !== 'play';               // 왼쪽 위 난이도 버튼은 판 중에만(결정: 같은 정보를 두 번 보이지 않기)
+    if (!on) return;
+    if (!readyBuilt) { readyBuilt = true; buildPick(readyModes, 'readyMode', core.MODE_ORDER.map(k => ({ value: k, text: core.MODES[k].name })), mode, pickReady); }
+    readyModes.querySelectorAll('input').forEach(i => { i.checked = i.value === mode; });
+    markPick(readyModes);
+    placeReadyPick();
+  }
+  addEventListener('resize', () => placeReadyPick());
+  function placeReadyPick() {                      // "화면을 누르면 시작해요" 글 상자 바로 위
+    if (readyPick.hidden) return;
+    const tipTop = (parseFloat(tipEl.style.top) || layerScreenY(1) - 24) - (tipEl.classList.contains('show') ? tipEl.offsetHeight : 0);
+    readyPick.style.top = Math.max(H * 0.22, tipTop - 12 - readyPick.offsetHeight) + 'px';
+  }
+  function pickReady(k) {
+    if (!core.isMode(k) || (state !== 'ready' && state !== 'demo')) return;
+    if (k !== mode) { mode = k; store.set(MODE_KEY, k); }
+    const wasDemo = state === 'demo';
+    if (!wasDemo) reset();                          // 그 난이도의 최고 기록 선으로 다시 깐다(시범 중이면 시범은 그대로 둔다)
+    else { bestAtStart = (best[core.bestKey(mode)] || {}).floors || 0; updateHUD(); }
+    if (!wasDemo) showTip('화면을 누르면 시작해요', '', W / 2, layerScreenY(1) - 24, 0);
+    placeReadyPick();
+    say('난이도 ' + D().name + '. 화면을 누르면 이 난이도로 시작해요');
+  }
+
+  // ============ 배경음악 (Web Audio 칩튠 시퀀서) ============
+  let ac = null;
+  let soundOn = false;
+  let musicStarted = false;
+  let noiseBuf = null;
+
+  function ensureAudio() {
+    if (!ac) {
+      try {
+        ac = new (window.AudioContext || window.webkitAudioContext)();
+        // 노이즈 버퍼 (하이햇/스네어용)
+        noiseBuf = ac.createBuffer(1, ac.sampleRate * 0.3, ac.sampleRate);
+        const d = noiseBuf.getChannelData(0);
+        for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      } catch (e) {}
+    }
+    if (ac && ac.state === 'suspended') ac.resume();
+  }
+
+  const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
+
+
+  function playTone(freq, t, dur, type, vol) {
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = type; o.frequency.value = freq;
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(ac.destination);
+    o.start(t); o.stop(t + dur + 0.02);
+  }
+  function playNoise(t, dur, vol, hp) {
+    const s = ac.createBufferSource(); s.buffer = noiseBuf;
+    const f = ac.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = hp;
+    const g = ac.createGain();
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    s.connect(f); f.connect(g); g.connect(ac.destination);
+    s.start(t); s.stop(t + dur + 0.02);
+  }
+
+  // 킥 (짧은 사인 스윕)
+  function playKick(t, vol = 0.4) {
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(140, t);
+    o.frequency.exponentialRampToValueAtTime(45, t + 0.09);
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.11);
+    o.connect(g); g.connect(ac.destination);
+    o.start(t); o.stop(t + 0.13);
+  }
+
+  // ============ 곡 ============
+  // 코드는 69=A4 기준 미디 노트. lead 는 16스텝 코드톤 인덱스(-1 쉼표, 3 이상은 옥타브 업).
+  // step() 이 그 곡의 한 스텝을 연주한다 — 악기 구성과 리듬이 곡마다 다르다.
+  const MUSIC_KEY = 'stacker2-track';
+  const TRACKS = [
+    {
+      key: 'pulse', name: 'PULSE', ko: '기본', icon: '♫', bpm: 138, ramp: 0.6,
+      chords: [                                    // Am - F - C - G
+        { root: 45, tones: [57, 60, 64] },
+        { root: 41, tones: [57, 60, 65] },
+        { root: 48, tones: [60, 64, 67] },
+        { root: 43, tones: [59, 62, 67] },
+      ],
+      lead: [
+        [0,-1,1,-1, 2,-1,1,0, -1,1,-1,2, 3,2,1,-1],
+        [0,-1,1,-1, 2,-1,3,-1, 2,-1,1,-1, 0,1,2,3],
+      ],
+      step(pos, t, dur, ch, li) {
+        // 베이스: 1,3박 루트 / 2,4박 5도
+        if (pos % 4 === 0) playTone(mtof((pos === 4 || pos === 12) ? ch.root + 7 : ch.root), t, dur * 3.2, 'triangle', 0.16);
+        if (li >= 0) playTone(mtof(ch.tones[li % 3] + (li >= 3 ? 12 : 0) + 12), t, dur * 1.6, 'square', 0.05);
+        if (pos % 2 === 0) playNoise(t, 0.03, pos % 4 === 2 ? 0.09 : 0.05, 7000);   // 하이햇 8분
+        if (pos === 4 || pos === 12) playNoise(t, 0.09, 0.11, 1800);                // 스네어 2,4박
+        if (pos === 0 || pos === 8) playKick(t);
+      },
+    },
+    {
+      key: 'drift', name: 'DRIFT', ko: '잔잔', icon: '♪', bpm: 104, ramp: 0.3,
+      chords: [                                    // Dm - G - C - Am (ii-V-I-vi)
+        { root: 38, tones: [57, 62, 65] },
+        { root: 43, tones: [59, 62, 67] },
+        { root: 48, tones: [60, 64, 67] },
+        { root: 45, tones: [57, 60, 64] },
+      ],
+      lead: [
+        [0,-1,-1,-1, 2,-1,-1,-1, 4,-1,-1,-1, 2,-1,-1,-1],
+        [1,-1,-1,-1, 3,-1,-1,-1, 2,-1,-1,-1, 5,-1,-1,-1],
+      ],
+      step(pos, t, dur, ch, li) {
+        if (pos === 0) playTone(mtof(ch.root), t, dur * 14, 'sine', 0.17);          // 길게 끄는 베이스
+        if (pos === 0 || pos === 8)                                                 // 패드 (코드톤 3개)
+          ch.tones.forEach(n => playTone(mtof(n), t, dur * 7, 'triangle', 0.035));
+        if (li >= 0) playTone(mtof(ch.tones[li % 3] + (li >= 3 ? 12 : 0) + 12), t, dur * 3.2, 'triangle', 0.07);
+        if (pos % 8 === 4) playNoise(t, 0.05, 0.035, 9000);                         // 아주 가벼운 하이햇
+        if (pos === 0) playKick(t, 0.22);
+      },
+    },
+    {
+      key: 'rush', name: 'RUSH', ko: '질주', icon: '♬', bpm: 158, ramp: 0.9,
+      chords: [                                    // Am - F - Dm - E (화성단음계의 긴장)
+        { root: 45, tones: [57, 60, 64] },
+        { root: 41, tones: [57, 60, 65] },
+        { root: 38, tones: [57, 62, 65] },
+        { root: 40, tones: [56, 59, 64] },
+      ],
+      lead: [
+        [0,0,-1,2, 1,-1,3,-1, 2,2,-1,4, 3,-1,1,-1],
+        [0,-1,3,-1, 4,-1,2,-1, 5,-1,3,-1, 4,3,2,1],
+      ],
+      step(pos, t, dur, ch, li) {
+        // 8분음표로 내달리는 베이스, 당김 지점에서 5도
+        if (pos % 2 === 0) playTone(mtof(ch.root + (pos % 8 === 6 ? 7 : 0)), t, dur * 1.4, 'sawtooth', 0.1);
+        if (li >= 0) playTone(mtof(ch.tones[li % 3] + (li >= 3 ? 12 : 0) + 12), t, dur * 1.2, 'square', 0.055);
+        playNoise(t, 0.02, pos % 4 === 0 ? 0.055 : 0.03, 8000);                     // 하이햇 16분
+        if (pos === 4 || pos === 12) playNoise(t, 0.1, 0.13, 1600);                 // 스네어
+        if (pos === 0 || pos === 6 || pos === 8 || pos === 14) playKick(t, 0.38);   // 당김 킥
+      },
+    },
+  ];
+  let trackIdx = 0;
+  const T = () => TRACKS[trackIdx];
+
+  let step = 0, nextStepTime = 0, schedTimer = null;
+  function tempoBPM() {
+    // 층이 올라갈수록 살짝 빨라짐 (긴장감)
+    const h = blocks ? blocks.length : 0;
+    return T().bpm + Math.min(h, 40) * T().ramp;
+  }
+
+  function scheduler() {
+    if (!ac || !soundOn) return;
+    const stepDur = 60 / tempoBPM() / 4; // 16분음표
+    while (nextStepTime < ac.currentTime + 0.12) {
+      scheduleStep(step, nextStepTime, stepDur);
+      nextStepTime += stepDur;
+      step = (step + 1) % 64; // 4마디 루프
+    }
+  }
+
+  function scheduleStep(s, t, dur) {
+    const tr = T();
+    const pos = s % 16;
+    const chord = tr.chords[Math.floor(s / 16) % 4];
+    const li = tr.lead[Math.floor(s / 32) % tr.lead.length][pos];
+    tr.step(pos, t, dur, chord, li);
+  }
+
+  function startMusic() {
+    ensureAudio();
+    if (!ac || musicStarted) return;
+    musicStarted = true;
+    step = 0;
+    nextStepTime = ac.currentTime + 0.05;
+    schedTimer = setInterval(scheduler, 30);
+  }
+  function stopMusic() {
+    musicStarted = false;
+    if (schedTimer) { clearInterval(schedTimer); schedTimer = null; }
+  }
+
+  // ============ 효과음 ============
+  // 음소거 버튼은 음악과 효과음을 함께 끈다.
+  function sfxReady() {
+    if (!soundOn) return false;
+    ensureAudio();
+    return !!ac;
+  }
+
+  function beep(freq, dur = 0.07, type = 'sine', gain = 0.12) {
+    if (!sfxReady()) return;
+    playTone(freq, ac.currentTime, dur, type, gain);
+  }
+
+  // 하강 스윕 — 킥/충격 공용
+  function sweep(t, f0, f1, dur, vol, type = 'sine') {
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(f0, t);
+    o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(ac.destination);
+    o.start(t); o.stop(t + dur + 0.03);
+  }
+
+  // PERFECT — 콤보마다 반음씩 올라가는 상승 아르페지오 + 고역 반짝임
+  function sfxPerfect(n) {
+    if (!sfxReady()) return;
+    const t = ac.currentTime;
+    const base = 660 * Math.pow(2, Math.min(n - 1, 9) / 12);
+    [0, 4, 7, 12].forEach((semi, i) => {
+      playTone(base * Math.pow(2, semi / 12), t + i * 0.042, 0.3, 'triangle', 0.17 - i * 0.022);
+    });
+    playTone(base * 4, t + 0.13, 0.24, 'sine', 0.055);
+    if (n >= 3) playNoise(t, 0.05, 0.05, 9000);   // 콤보가 붙으면 반짝임 추가
+  }
+
+  // 어긋난 착지 — 둔탁한 충격 + 잘려나가는 파편 노이즈
+  function sfxCut() {
+    if (!sfxReady()) return;
+    const t = ac.currentTime;
+    sweep(t, 330, 105, 0.17, 0.14, 'square');
+    playNoise(t, 0.13, 0.1, 2400);
+  }
+
+  // 게임 오버 — 단조 3음 하강 후 바닥 충격
+  function sfxGameOver() {
+    if (!sfxReady()) return;
+    const t = ac.currentTime;
+    [0, -3, -8].forEach((semi, i) => {
+      playTone(440 * Math.pow(2, semi / 12), t + i * 0.13, 0.52, 'sawtooth', 0.13);
+    });
+    sweep(t + 0.36, 180, 30, 0.62, 0.42);
+    playNoise(t + 0.36, 0.55, 0.15, 400);
+  }
+
+
+  // ============ SEED 대화상자·알림 ============
+  // <dialog> 가 열림·초점·Esc 를 맡고, recipe 가 보는 data-open 만 JS 가 맞춘다.
+  const openMarks = dlg => dlg.querySelectorAll('.seed-dialog__backdrop, .seed-dialog__content, .seed-bottom-sheet__backdrop, .seed-bottom-sheet__content');
+  function openDialog(dlg) {
+    if (!dlg.open) dlg.showModal();
+    openMarks(dlg).forEach(e => e.setAttribute('data-open', ''));
+  }
+  function closeDialog(dlg) {
+    openMarks(dlg).forEach(e => e.removeAttribute('data-open'));
+    if (dlg.open) dlg.close();
+  }
+  // 짧은 알림. 열린 대화상자가 있으면 그 안에(맨 위 층이라야 보인다), 없으면 게임판 위에
+  function snack(text) {
+    const slot = document.querySelector('dialog[open] .snack-slot') || document.getElementById('snackMain');
+    const el = document.createElement('div');
+    el.className = 'seed-snackbar__root'; el.setAttribute('data-open', '');
+    el.innerHTML = '<div class="seed-snackbar__content"><svg class="seed-snackbar__prefixIcon seed-snackbar__prefixIcon--variant_positive" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><p class="seed-snackbar__message"></p></div>';
+    el.querySelector('.seed-snackbar__message').textContent = text;
+    slot.appendChild(el);
+    setTimeout(() => el.remove(), 2600);
+  }
+
+  // ============ 안내 한 줄 (#tip) ============
+  let tipTimer = null;
+  // y = 글 상자 아래쪽 화면 좌표, x = 가운데. 시간이 지나면 저절로 사라진다(ms, 0 이면 그대로).
+  function showTip(text, sub, x, y, ms) {
+    clearTimeout(tipTimer);
+    tipEl.innerHTML = '';
+    tipEl.appendChild(document.createTextNode(text));
+    if (sub) { const sm = document.createElement('small'); sm.textContent = sub; tipEl.appendChild(sm); }
+    tipEl.style.top = Math.max(60, y) + 'px';
+    const w = tipEl.offsetWidth;
+    tipEl.style.left = Math.max(w / 2 + 16, Math.min(x, W - w / 2 - 16)) + 'px';
+    tipEl.classList.add('show');
+    if (ms) tipTimer = setTimeout(hideTip, ms);
+    placeReadyPick();
+  }
+  function hideTip() { clearTimeout(tipTimer); tipEl.classList.remove('show'); }
+  function saveTips() { try { store.set(TIPS_KEY, JSON.stringify(tips)); } catch (e) {} }
+  function markSeen() { if (!seen) { seen = true; store.set(SEEN_KEY, '1'); } }
+
+  // ============ 처음 방문 시범 ============
+  // 게임판이 시범 블록을 저절로 어긋나게 놓아 잘리는 장면을 한 번 보여 주고 멈춘다.
+  // 진짜 blocks·floors·기록과 섞이지 않는 별도 객체이고, 첫 입력이 깨끗한 진짜 판을 연다.
+  function enterDemo(skipToEnd) {
+    reset();
+    state = 'demo';
+    syncReadyPick();
+    const base = blocks[0];
+    const m = { w: base.w, x: -base.w, layer: 1, speed: 5 };
+    const target = base.x - 0.35 * base.w;               // 왼쪽으로 35% 어긋나게
+    demo = { blocks: [base], mover: m, debris: [], target, done: false };
+    markSeen();
+    if (reduceMotion || skipToEnd) demoLand();
+  }
+  function demoLand() {
+    const d = demo, base = d.blocks[0];
+    const r = core.landing(base, d.target, 1, mode, BASE_W(), W);
+    d.mover = null;
+    d.blocks.push({ x: r.newX, y: 1, w: r.newW });
+    // 움직임 줄이기면 떨어지는 중인 조각 하나를 멈춘 그림으로 보여 준다
+    d.debris.push({ x: r.cut.x, layer: 1, w: r.cut.w, vy: 0, vx: -1.5, rot: 0, vr: 0, fall: reduceMotion ? BLOCK_H * 0.7 : 0, color: blockColor(1) });
+    d.done = true;
+    showTip('화면을 누르면 시작해요', '어긋나면 튀어나온 만큼 잘려요', W / 2, layerScreenY(1) - 24, 0);
+  }
+
+  // ============ 게임 ============
+  const BLOCK_H = core.BLOCK_H;
+  const BASE_W = () => Math.min(W * 0.62, 340);
+
+  let state, blocks, mover, debris, rings, stickers, cam, camTarget;
+  let demo = null;                 // 처음 방문 시범 — 진짜 blocks·floors·기록과 섞이지 않는 별도 객체
+  let bestAtStart = 0, bestPassed = false;   // 판을 시작할 때의 내 최고 층수(같은 규칙·같은 모드). 판이 끝날 때까지 안 바꾼다
+  let firstBlock = false;          // 첫 판의 첫 블록을 놓기 전
+  let floors, combo, maxCombo, perfects, shake, hueBase, bgFlash;
+  let lastDrop = 0;                // 직전에 블록을 놓은 시각 (실수 연타 잠금용)
+  let paused = false;              // 블록과 파편의 움직임을 멈춘다 (메뉴가 열린 동안)
+
+  const blockColor = (i, l) => core.blockColor(hueBase, i, l);
+  const layerScreenY = layer => core.layerY(H, layer, cam);
+
+  function reset() {
+    lastDrop = 0;
+    hueBase = Math.random() * 360;
+    blocks = [];
+    debris = [];
+    rings = [];
+    stickers = [];
+    floors = 0; combo = 0; maxCombo = 0; perfects = 0; shake = 0; bgFlash = 0;
+    cam = 0; camTarget = 0;
+    floorsNum.textContent = '0';
+    const w = BASE_W();
+    blocks.push({ x: (W - w) / 2, y: 0, w });
+    spawnMover();
+    state = 'ready';
+    demo = null;
+    clearTimeout(overTimer);
+    closeDialog(result);
+    bestAtStart = (best[core.bestKey(mode)] || {}).floors || 0;
+    bestPassed = false;
+    hideTip();
+    updateHUD();
+  }
+
+  const speedFor = layer => core.speedFor(mode, layer);
+
+  function spawnMover() {
+    const top = blocks[blocks.length - 1];
+    const layer = blocks.length;
+    const fromLeft = layer % 2 === 1;
+    const speed = speedFor(layer);
+    mover = { w: top.w, x: fromLeft ? -top.w : W, dir: fromLeft ? 1 : -1, speed, layer };
+    if (layer === 1) {
+      // 첫 블록은 받침과 늘 겹치는 구간 안에서만 오간다 (첫 판·다시 하기 모두)
+      const [lo, hi] = core.firstRange(top);
+      mover.minX = lo; mover.maxX = hi; mover.x = lo;
+    }
+  }
+
+  // 판을 새로 깔고 바로 플레이 상태로 연다. 첫 입력(대기)·다시 하기가 모두 이 길로 온다.
+  function startRound() {
+    reset();                        // demo = null 로 시범을 지우고 깨끗한 판을 깐다
+    state = 'play';
+    syncReadyPick();
+    markSeen();
+    clearTimeout(overTimer);
+    // 첫 판의 첫 블록: 어디에 맞추는지 알려 준다
+    firstBlock = !tips.firstRound && Object.keys(best).length === 0;
+    if (firstBlock) showTip('블록이 아래 블록 위에 오면 누르세요', '', W / 2, layerScreenY(1) - 24, 0);
+    if (soundOn) startMusic();
+    canvas.focus({ preventScroll: true });
+  }
+
+  // 블록 놓기 (state === 'play' 일 때만)
+  function drop() {
+    if (state !== 'play') return;
+
+    // 블록을 놓는 길에만 건다. 시작·재시작 탭까지 잠그면 "안 눌린다" 로 느껴진다.
+    const now = performance.now();
+    if (now - lastDrop < D().lock) return;
+    lastDrop = now;
+
+    const top = blocks[blocks.length - 1];
+    const r = core.landing(top, mover.x, mover.dir, mode, BASE_W(), W);
+
+    if (r.kind === 'over') {
+      debris.push({ x: r.cut.x, layer: mover.layer, w: r.cut.w, vy: 0, vx: mover.dir * 2, rot: 0, vr: reduceMotion ? 0 : (Math.random() - .5) * .2, color: blockColor(mover.layer) });
+      gameOver();
+      return;
+    }
+
+    blocks.push({ x: r.newX, y: mover.layer, w: r.newW });
+    hideTip();
+    if (r.kind === 'perfect') {
+      combo++; perfects++;
+      if (combo > maxCombo) maxCombo = combo;
+      sfxPerfect(combo);
+      const text = combo >= 2 ? `딱 맞음 ×${combo}` : '딱 맞음';
+      stickers.push({ layer: mover.layer, x: r.newX, w: r.newW, text, t0: now });
+      if (!reduceMotion) {
+        rings.push({ x: r.newX + r.newW / 2, layer: mover.layer, r: 10, max: 90 + combo * 10, a: 1 });
+        bgFlash = 0.35;
+      }
+      say(text);
+    } else {
+      combo = 0;
+      debris.push({ x: r.cut.x, layer: mover.layer, w: r.cut.w, vy: 0, vx: r.delta > 0 ? 1.5 : -1.5, rot: 0, vr: reduceMotion ? 0 : (Math.random() - .5) * .15, color: blockColor(mover.layer) });
+      sfxCut();
+      // 이 기기에서 처음 잘렸을 때 한 번, 이유를 한 줄로
+      if (!tips.cut || firstBlock) {
+        showTip('잘린 만큼 다음 블록이 좁아져요', '', r.newX + r.newW / 2, layerScreenY(mover.layer) - 8, 3500);
+        if (!tips.cut) { tips.cut = 1; saveTips(); }
+      }
+    }
+    if (firstBlock) {
+      // 첫 블록의 결과 한 줄
+      if (r.kind === 'perfect') showTip('딱 맞게 놓으면 잘리지 않고, 좁아졌던 블록은 조금 넓어져요', '', r.newX + r.newW / 2, layerScreenY(mover.layer) - 8, 3500);
+      firstBlock = false; tips.firstRound = 1; saveTips();
+    }
+    floors = core.floorsOf(blocks);
+    // 최고 기록을 넘는 순간 한 번
+    if (bestAtStart > 0 && !bestPassed && floors > bestAtStart) {
+      bestPassed = true;
+      stickers.push({ layer: mover.layer, x: r.newX, w: r.newW, text: '최고 기록 넘음', t0: now, off: BLOCK_H * 1.15, color: core.COLORS.gold });
+      say('최고 기록을 넘었어요');
+    }
+
+    floorsNum.textContent = floors;
+    floorsEl.classList.remove('pop'); void floorsEl.offsetWidth; floorsEl.classList.add('pop');
+
+    camTarget = Math.max(0, (blocks.length - 6) * BLOCK_H);
+    spawnMover();
+  }
+
+  // 판 끝: 기록을 자동으로 갱신하고, 흔들림이 지난 뒤 SEED 카드로 결과를 보여 준다
+  let overTimer = null, resultAt = 0;
+  const OVER_DELAY = () => (reduceMotion ? 0 : 450);
+  async function gameOver() {
+    stopMusic();
+    shake = reduceMotion ? 0 : 14;
+    sfxGameOver();
+    state = 'over';
+    syncReadyPick();
+    hideTip();
+    const prevFloors = bestAtStart;                    // 비교 기준은 판을 시작할 때의 내 최고 기록
+    const hadRecord = Object.keys(best).length > 0;
+    const u = core.applyResult(best, mode, { floors, combo: maxCombo, perfects, at: Date.now() });
+    best = u.best;
+    const saved = await store.set(BEST_KEY, JSON.stringify(best));   // 실패해도 판은 이어진다
+    // 비교 한 줄
+    let cmp;
+    if (!prevFloors) cmp = '첫 기록이에요';
+    else if (u.isNew) cmp = '새 최고 기록이에요 · 이전 ' + prevFloors + '층';
+    else if (floors === prevFloors) cmp = '최고 기록과 같아요';
+    else cmp = '최고 ' + prevFloors + '층까지 ' + (prevFloors - floors) + '층 남았어요';
+    resFloors.textContent = floors;
+    resDesc.textContent = cmp;
+    // 줄 순서: 끝난 이유(첫 판만) → 성과(딱 맞음이 있을 때만, 작게) → 저장 실패. 난이도 안내는 카드에서 빼고 대기 화면 난이도 버튼 옆으로 옮겼다
+    const rows = [];
+    if (!tips.over) { rows.push(['블록이 아래 블록과 하나도 겹치지 않으면 판이 끝나요', '']); tips.over = 1; saveTips(); }
+    if (perfects > 0) rows.push([`딱 맞음 ${perfects}번 · 최대 ${maxCombo}번 연속`, 'stat']);
+    if (!saved) rows.push(['이번 기록은 이 기기에 저장되지 않았어요', 'warn']);
+    resBody.innerHTML = '';
+    for (const [t, cls] of rows) { const p = document.createElement('p'); p.textContent = t; if (cls) p.className = cls; resBody.appendChild(p); }
+    resBody.hidden = !rows.length;
+    shareManual.hidden = true;
+    say(`판이 끝났어요. ${floors}층을 쌓았어요. ${cmp}`);
+    clearTimeout(overTimer);
+    overTimer = setTimeout(() => {
+      if (state !== 'over') return;
+      openDialog(result);
+      resultAt = performance.now();
+      againBtn.focus();
+    }, OVER_DELAY());
+  }
+
+  // ============ 공유 ============
+  async function doShare() {
+    const url = new URL('intro/', location.href).href;
+    const text = `움직이는 블록을 맞춰 높이 쌓는 게임 STACKER에서 ${floors}층을 쌓았어요`;
+    const how = await core.share(text, url);
+    if (how === 'copied') { snack('링크를 복사했어요. 메신저 대화창에 붙여 넣어 보내 주세요'); say('링크를 복사했어요. 메신저 대화창에 붙여 넣어 보내 주세요'); }
+    else if (how === 'manual') {
+      shareManualInput.value = text + ' ' + url;
+      shareManual.hidden = false;
+      shareManualInput.focus(); shareManualInput.select();
+    }
+  }
+  shareBtn.addEventListener('click', doShare);
+  // 닫기(닫기 버튼·Esc만): 카드를 닫고 처음 대기 화면으로. 기록은 판 끝에서 이미 저장됐다.
+  // 카드 바깥을 눌러서는 닫지 않는다(판 끝 순간 연달아 누르던 손가락이 결과를 건너뛰지 않게)
+  function closeToReady() {
+    if (state !== 'over') return;
+    reset();                                   // 새 판·0층·최고 기록 선 갱신·카드 닫힘
+    showTip('화면을 누르면 시작해요', '', W / 2, layerScreenY(1) - 24, 0);
+    canvas.focus({ preventScroll: true });
+    say('카드를 닫았어요. 화면을 누르면 새 판이 시작돼요');
+  }
+  document.getElementById('resClose').addEventListener('click', closeToReady);
+  result.addEventListener('cancel', e => { e.preventDefault(); closeToReady(); });
+
+  // ============ 소리 ============
+  function setSound(on, save) {
+    soundOn = on;
+    soundBtn.setAttribute('aria-pressed', String(on));
+    syncSoundSwitch();
+    if (save) store.set(SOUND_KEY, on ? 'on' : 'off');
+    if (on) { ensureAudio(); if (state === 'play') startMusic(); }
+    else stopMusic();
+  }
+  soundBtn.addEventListener('click', () => setSound(!soundOn, true));   // 켜는 클릭 안에서 소리가 준비된다
+
+  // ============ 메뉴 · 규칙 보기 · 전체 순위 ============
+  const $ = id => document.getElementById(id);
+  const menu = $('menu'), menuTitle = $('menuTitle'), menuFoot = $('menuFoot');
+  const PUBLIC_KEY = 'stacker2-public';
+  let pub = {};                    // { "v2:base": { name, floors, at } } 순위에 올린 내 줄 (이 기기 안에서만)
+  let pubSaveFailed = false;
+  let rankMode = 'base';
+  let menuPanel = 'main';
+  // 전체 순위 예시 — 서버가 없어 화면에는 늘 '예시'라고 밝힌다
+  const EXAMPLE_RANKS = {
+    base:  [['하늘', 41], ['모카', 36], ['구름', 31], ['별똥별', 27], ['도토리', 22], ['새벽', 18], ['보리', 14], ['나비', 10]],
+    seed:  [['푸른솔', 58], ['라떼', 49], ['포도', 43], ['오로라', 37], ['다람쥐', 30], ['미역', 24], ['호두', 17]],
+    bloom: [['번개', 33], ['여름밤', 28], ['콩이', 24], ['파도', 19], ['달무리', 15], ['솜사탕', 11]],
+    crown: [['정상', 24], ['한겨울', 20], ['초코', 16], ['유성', 13], ['반딧불', 9], ['이슬', 6]],
+  };
+  const exampleRows = m => EXAMPLE_RANKS[m].map(([name, floors], i) => ({ name, floors, at: 1000 + i, ruleset: core.RULESET }));
+  // 결정: 난이도는 첫 판 전부터 고를 수 있다. 기본이 미리 골라져 있어 그냥 시작해도 된다
+  const unlocked = () => true;
+
+  function mkListItem(opts) {      // { prefix, title, detail, suffix(Node|string), highlight }
+    const li = document.createElement('li'); li.className = 'seed-list-item__root';
+    if (opts.prefix) { const p = document.createElement('span'); p.className = 'seed-list-item__prefix rk'; p.textContent = opts.prefix; li.appendChild(p); }
+    const c = document.createElement('div');
+    c.className = 'seed-list-item__content' + (opts.highlight ? ' seed-list-item__content--highlighted_true' : '');
+    const t = document.createElement('span'); t.className = 'seed-list-item__title'; t.textContent = opts.title; c.appendChild(t);
+    if (opts.detail) { const d = document.createElement('span'); d.className = 'seed-list-item__detail'; d.textContent = opts.detail; c.appendChild(d); }
+    li.appendChild(c);
+    if (opts.suffix) {
+      const s = document.createElement('span'); s.className = 'seed-list-item__suffix';
+      if (typeof opts.suffix === 'string') s.textContent = opts.suffix; else s.appendChild(opts.suffix);
+      li.appendChild(s);
+    }
+    return li;
+  }
+  const smallBtn = (text, onClick, id) => {
+    const b = document.createElement('button'); b.type = 'button'; if (id) b.id = id;
+    b.className = 'seed-action-button seed-action-button--variant_neutralSolid seed-action-button--size_small seed-action-button--layout_withText seed-action-button--size_small-layout_withText';
+    b.textContent = text; b.addEventListener('click', onClick); return b;
+  };
+
+  // --- 고르기(곡·모드): 라디오 + SEED 상태 속성 ---
+  function buildPick(root, name, items, current, onPick) {
+    root.innerHTML = '';
+    for (const it of items) {
+      const l = document.createElement('label'); l.className = 'seed-segmented-control__item';
+      const i = document.createElement('input'); i.type = 'radio'; i.name = name; i.value = it.value; i.checked = it.value === current;
+      const s = document.createElement('span'); s.textContent = it.text;
+      l.append(i, s);
+      if (i.checked) l.setAttribute('data-checked', '');
+      i.addEventListener('keydown', e => { byKey = /^Arrow/.test(e.key) || e.key === ' '; if (e.key === 'Enter' && deferred) { e.preventDefault(); deferred = false; onPick(i.value); } });
+      i.addEventListener('change', () => {
+        markPick(root);
+        if (byKey && root.dataset.defer) { deferred = () => onPick(it.value); byKey = false; return; }   // 화살표로 둘러보는 중
+        byKey = false; deferred = false; onPick(it.value);
+      });
+      i.addEventListener('focus', () => { if (i.matches(':focus-visible')) l.setAttribute('data-focus-visible', ''); });
+      i.addEventListener('blur', () => l.removeAttribute('data-focus-visible'));
+      root.appendChild(l);
+    }
+  }
+  let byKey = false, deferred = false;     // 키보드로 고른 난이도는 메뉴를 닫을 때(또는 Enter) 정한다
+  function markPick(root) {
+    root.querySelectorAll('label').forEach(l => l.toggleAttribute('data-checked', l.querySelector('input').checked));
+  }
+
+  function renderMenuMain() {
+    buildPick($('trackPick'), 'track', TRACKS.map(t => ({ value: t.key, text: t.name })), T().key, v => {
+      trackIdx = TRACKS.findIndex(x => x.key === v);
+      store.set(MUSIC_KEY, v);
+      if (musicStarted) { stopMusic(); startMusic(); }
+    });
+    const open = unlocked();
+    $('modePick').hidden = !open;
+    $('modeStart').hidden = open;
+    // 플레이 중에 고르면 지금 판은 저장 없이 끝난다 — 고르기 전에 알린다
+    $('modeNote').textContent = !open ? '한 판을 마치면 난이도를 고를 수 있어요'
+      : state === 'play' && floors > 0 ? '다른 난이도를 고르면 지금 판은 기록되지 않고, 그 난이도로 새 판이 열려요'
+      : state === 'play' ? '다른 난이도를 고르면 그 난이도로 새 판이 바로 열려요'
+      : '난이도를 고르면 바로 바뀌고, 화면을 누르면 그 난이도로 시작해요';
+    // 고르기 안내 한 줄을 화면 읽기 프로그램도 읽게
+    $('modePick').setAttribute('aria-describedby', 'modeNote');
+    if (open) buildPick($('modePick'), 'mode', core.MODE_ORDER.map(k => ({ value: k, text: core.MODES[k].name })), mode, chooseMode);
+    syncSoundSwitch();
+  }
+  function chooseMode(k) {
+    if (!core.isMode(k)) return;
+    if (k !== mode) { mode = k; store.set(MODE_KEY, k); }
+    menu.close();
+    if (state === 'play') { startRound(); return; }     // 하던 판은 버리고 그 난이도로 새 판
+    reset();                                           // 대기·시범: 난이도만 바꾸고, 고르는 손길이 판을 시작하지 않게 기다린다
+    showTip('화면을 누르면 시작해요', '', W / 2, layerScreenY(1) - 24, 0);
+  }
+  $('modeStart').addEventListener('click', () => { menu.close(); startRound(); });
+
+  // --- 소리 스위치 (HUD 소리 버튼과 같은 상태) ---
+  const soundSwitch = $('soundSwitch');
+  function syncSoundSwitch() {
+    soundSwitch.checked = soundOn;
+    menu.querySelectorAll('.seed-switchmark__root, .seed-switchmark__thumb').forEach(e => e.toggleAttribute('data-checked', soundOn));
+  }
+  soundSwitch.addEventListener('change', () => setSound(soundSwitch.checked, true));
+  soundSwitch.addEventListener('focus', () => { if (soundSwitch.matches(':focus-visible')) $('soundSwitchRoot').setAttribute('data-focus-visible', ''); });
+  soundSwitch.addEventListener('blur', () => $('soundSwitchRoot').removeAttribute('data-focus-visible'));
+
+  // --- 규칙 보기: 소개 장면의 앞·뒤 그림 ---
+  const RULE_SCENES = core.SCENES.filter(s => !s.wide);
+  let rulesBuilt = false;
+  core.loadSceneFont();   // 게임 화면 캔버스 글자용 글꼴을 미리 받는다
+  function renderRules() {
+    const box = $('ruleList');
+    if (!rulesBuilt) {
+      rulesBuilt = true;
+      for (const sc of RULE_SCENES) {
+        const caps = sc.caps || ['누르기 전', '누른 뒤'];
+        const d = document.createElement('div'); d.className = 'rule';
+        d.innerHTML = '<h3></h3><p class="m-note"></p><div class="pair"></div>';
+        d.querySelector('h3').textContent = sc.title; d.querySelector('p').textContent = sc.line;
+        [0, 1].forEach(t => {
+          const f = document.createElement('figure'), c = document.createElement('canvas'), cap = document.createElement('figcaption');
+          c.dataset.t = t; c.dataset.scene = sc.key; c.setAttribute('role', 'img'); c.setAttribute('aria-label', caps[t] + ': ' + sc.alt[t]);
+          cap.textContent = caps[t]; f.append(c, cap); d.querySelector('.pair').appendChild(f);
+        });
+        box.appendChild(d);
+      }
+    }
+    // 보이는 크기에 맞춰 그린다 (해상도 최대 2배)
+    box.querySelectorAll('canvas').forEach(c => {
+      const w = c.clientWidth || 160, r = Math.min(window.devicePixelRatio || 1, 2);
+      c.width = Math.round(w * r); c.height = Math.round(w * r * core.SCENE_H / core.SCENE_W);
+      const sc = RULE_SCENES.find(s => s.key === c.dataset.scene);
+      core.drawScene(c.getContext('2d'), c.width, c.height, sc, sc.still[+c.dataset.t]);
+    });
+    if (!ruleFont) { ruleFont = true; core.loadSceneFont().then(renderRules); }   // 그림 속 글자도 Pretendard 로 다시 그린다
+  }
+  let ruleFont = false;
+
+  // --- 전체 순위 ---
+  const modeTabs = $('rankTabs');
+  function buildTabs() {
+    modeTabs.innerHTML = '';
+    for (const k of core.MODE_ORDER) {
+      const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'tab'); b.dataset.mode = k;
+      b.className = 'seed-tabs__trigger seed-tabs__trigger--size_medium seed-tabs__trigger--triggerLayout_fill';
+      b.setAttribute('data-ssr', ''); b.textContent = core.MODES[k].name;
+      b.addEventListener('click', () => selectRankMode(k, true));
+      b.addEventListener('keydown', e => {
+        const i = core.MODE_ORDER.indexOf(rankMode);
+        let n = -1;
+        if (e.key === 'ArrowRight') n = (i + 1) % 4; else if (e.key === 'ArrowLeft') n = (i + 3) % 4;
+        else if (e.key === 'Home') n = 0; else if (e.key === 'End') n = 3;
+        if (n < 0) return;
+        e.preventDefault(); selectRankMode(core.MODE_ORDER[n], true);
+      });
+      modeTabs.appendChild(b);
+    }
+  }
+  function selectRankMode(k, focus) {
+    rankMode = k;
+    modeTabs.querySelectorAll('[role=tab]').forEach(b => {
+      const on = b.dataset.mode === k;
+      b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1;
+      if (on && focus) b.focus();
+    });
+    $('rankPanel').setAttribute('aria-label', core.MODES[k].name);
+    renderRanking(k);
+  }
+
+  function renderRanking(m) {
+    const key = core.bestKey(m), mine = best[key], p = pub[key];
+    const rows = exampleRows(m);
+    if (p) rows.push({ name: p.name, floors: p.floors, at: p.at, ruleset: core.RULESET });
+    const ranked = core.rankRows(rows);
+    const myIdx = p ? ranked.findIndex(r => core.nameKey(r.name) === core.nameKey(p.name)) : -1;
+    // 내 줄(고정)
+    const mineBox = $('rankMine'); mineBox.innerHTML = '';
+    const ul = document.createElement('ul'); ul.className = 'm-list';
+    if (!mine) {
+      const d = document.createElement('div'); d.className = 'm-empty';
+      d.innerHTML = '<p class="m-note">한 판을 마치면 내 기록이 여기 보여요</p>';
+      d.appendChild(smallBtn('한 판 하기', () => { menu.close(); if (m !== mode && unlocked()) { mode = m; store.set(MODE_KEY, m); } startRound(); }, 'rankPlay'));
+      mineBox.appendChild(d);
+    } else {
+      const ask = () => openPublish(m);
+      if (!p) ul.appendChild(mkListItem({ title: '나 · 공개 안 함', detail: '최고 ' + mine.floors + '층', suffix: smallBtn('순위에 올리기', ask, 'rankPub'), highlight: true }));
+      else {
+        const stale = p.floors < mine.floors;
+        ul.appendChild(mkListItem({ title: '나 · ' + p.name, detail: (myIdx + 1) + '위 · 올린 기록 ' + p.floors + '층' + (stale ? ' · 최고 ' + mine.floors + '층' : ''), suffix: stale ? smallBtn('최고 기록으로 올리기', ask, 'rankPub') : null, highlight: true }));
+      }
+      mineBox.appendChild(ul);
+    }
+    $('rankWarn').hidden = !(pubSaveFailed && p);
+    // 순위 목록
+    const list = $('rankList'); list.innerHTML = '';
+    ranked.forEach((r, i) => list.appendChild(mkListItem({ prefix: String(i + 1), title: r.name, suffix: r.floors + '층', highlight: i === myIdx })));
+    renderOld();
+  }
+
+  // 예전 점수 기록: 옛 기록을 읽기만 한다 (새 층수 기록과 섞지 않는다)
+  const OLD_NAMES = { seed: '쉬움', sprout: '보통', bloom: '어려움', crown: '극한' };
+  let oldRows = null;
+  let oldSeq = 0;
+  async function loadOld() {
+    const my = ++oldSeq;                       // 겹쳐 불렀을 때 마지막 호출의 결과만 쓴다
+    let boards = null;
+    try { boards = JSON.parse(await store.get('stacker-boards')); } catch (e) {}
+    if (!boards || typeof boards !== 'object' || Array.isArray(boards)) {
+      boards = null;
+      try { const l = JSON.parse(await store.get('stacker-leaderboard')); if (Array.isArray(l)) boards = { sprout: l }; } catch (e) {}
+    }
+    const out = [];
+    if (boards) for (const k of Object.keys(OLD_NAMES)) {
+      const a = Array.isArray(boards[k]) ? boards[k].filter(r => r && typeof r.score === 'number').sort((x, y) => y.score - x.score).slice(0, 5) : [];
+      if (a.length) out.push({ name: OLD_NAMES[k], rows: a });
+    }
+    if (my === oldSeq) oldRows = out;
+  }
+  function renderOld() {
+    const box = $('oldBox'), body = $('oldBody');
+    body.innerHTML = '';
+    if (!oldRows || !oldRows.length) { box.hidden = true; return; }
+    box.hidden = false;
+    for (const g of oldRows) {
+      const h = document.createElement('p'); h.className = 'old-h'; h.textContent = g.name; body.appendChild(h);
+      const ol = document.createElement('ul'); ol.className = 'm-list';
+      for (const r of g.rows) ol.appendChild(mkListItem({ title: String(r.name || '이름 없음'), detail: typeof r.combo === 'number' ? '최대 ' + r.combo + '번 연속' : '', suffix: r.score + '점' }));
+      body.appendChild(ol);
+    }
+  }
+  const oldBox = $('oldBox');
+  oldBox.addEventListener('toggle', () => {
+    oldBox.querySelectorAll('.seed-accordion__content, .seed-accordion__suffixIcon').forEach(e => e.toggleAttribute('data-open', oldBox.open));
+  });
+
+  // --- 올리기 작은 창 ---
+  const publish = $('publish'), pubName = $('pubName'), pubErr = $('pubErr');
+  let pubFor = 'base';
+  function openPublish(m) {
+    pubFor = m;
+    const key = core.bestKey(m), n = (best[key] || {}).floors || 0;
+    $('pubDesc').textContent = '입력한 이름과 최고 ' + n + '층이 전체 순위에 올라가요. 지금은 이 기기에서만 보여요.';
+    pubName.value = (pub[key] && pub[key].name) || '';
+    $('pubCount').textContent = pubName.value.length;
+    setPubErr('');
+    openDialog(publish);
+    pubName.focus();
+  }
+  function setPubErr(t) {
+    pubErr.hidden = !t; pubErr.textContent = t;
+    $('pubRoot').toggleAttribute('data-invalid', !!t);
+    pubName.setAttribute('aria-invalid', String(!!t));
+  }
+  pubName.addEventListener('input', () => { $('pubCount').textContent = pubName.value.length; setPubErr(''); });
+  pubName.addEventListener('focus', () => $('pubRoot').setAttribute('data-focus', ''));
+  pubName.addEventListener('blur', () => $('pubRoot').removeAttribute('data-focus'));
+  pubName.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('pubGo').click(); } });
+  $('pubClose').addEventListener('click', () => publish.close());
+  publish.addEventListener('close', () => {
+    publish.querySelectorAll('[data-open]').forEach(e => e.removeAttribute('data-open'));
+    const b = $('rankPub'); if (b) b.focus();
+  });
+  $('pubGo').addEventListener('click', async () => {
+    const name = pubName.value.trim().replace(/\s+/g, ' ');
+    if (!name) { setPubErr('공개할 이름을 입력해 주세요'); pubName.focus(); return; }
+    const taken = exampleRows(pubFor).some(r => core.nameKey(r.name) === core.nameKey(name));
+    if (taken) { setPubErr('이미 순위에 있는 이름이에요. 다른 이름을 입력해 주세요'); pubName.focus(); return; }
+    const key = core.bestKey(pubFor), mine = best[key];
+    if (!mine) { publish.close(); return; }
+    pub[key] = { name, floors: mine.floors, at: Date.now() };
+    pubSaveFailed = !(await store.set(PUBLIC_KEY, JSON.stringify(pub)));
+    publish.close();
+    renderRanking(pubFor);
+    snack('순위에 올렸어요');
+  });
+
+  // --- 열고 닫기 ---
+  function showPanel(p) {
+    menuPanel = p;
+    $('pMain').hidden = p !== 'main'; $('pRules').hidden = p !== 'rules'; $('pRank').hidden = p !== 'rank';
+    menuTitle.textContent = { main: '메뉴', rules: '규칙 보기', rank: '전체 순위' }[p];
+    $('rulesDone').hidden = p !== 'rules'; $('rankBack').hidden = p !== 'rank';
+    menuFoot.hidden = p === 'main';
+    if (p === 'main') renderMenuMain();
+    if (p === 'rules') renderRules();
+    if (p === 'rank') { buildTabs(); selectRankMode(rankMode, false); }
+    $('menuBody').scrollTop = 0;
+  }
+  function openMenu(p) {
+    cancelHold(); paused = true; deferred = false;
+    rankMode = mode;
+    showPanel(p || 'main');
+    openDialog(menu);
+    const c = menu.querySelector('.seed-bottom-sheet__content');
+    c.removeAttribute('data-animation-done');
+    const done = () => c.setAttribute('data-animation-done', 'true');
+    if (reduceMotion) done(); else { c.addEventListener('animationend', done, { once: true }); setTimeout(done, 500); }
+    if (p === 'rules') renderRules();      // 보이게 된 뒤 크기에 맞춰 다시 그린다
+    loadOld().then(() => { if (menu.open && menuPanel === 'rank') renderOld(); });
+  }
+  menu.addEventListener('close', () => {
+    menu.querySelectorAll('[data-open]').forEach(e => e.removeAttribute('data-open'));
+    paused = false;
+    canvas.focus({ preventScroll: true });
+    if (deferred) { const f = deferred; deferred = false; f(); }   // 키보드로 둘러보다 고른 난이도는 메뉴를 닫을 때 정한다
+  });
+  $('menuClose').addEventListener('click', () => menu.close());
+  $('menuPos').addEventListener('click', e => {
+    if (e.target === e.currentTarget || e.target.classList.contains('seed-bottom-sheet__backdrop')) menu.close();
+  });
+  menuBtn.addEventListener('click', () => openMenu('main'));
+  modeTag.addEventListener('click', () => {
+    openMenu('main');
+    const t = $('modePick').hidden ? $('modeStart') : $('modePick').querySelector('input:checked');
+    if (t) { t.focus(); t.scrollIntoView({ block: 'center' }); }
+  });
+  $('goRules').addEventListener('click', () => { showPanel('rules'); renderRules(); $('rulesDone').focus(); });
+  $('goRank').addEventListener('click', () => { showPanel('rank'); loadOld().then(() => { if (menuPanel === 'rank') renderOld(); }); modeTabs.querySelector('[aria-selected=true]').focus(); });
+  $('rulesDone').addEventListener('click', () => menu.close());
+  $('rankBack').addEventListener('click', () => { showPanel('main'); $('goRank').focus(); });
+
+  // ============ 입력 ============
+  // 게임판(canvas)만 입력을 받는다. HUD·카드·버튼은 canvas 의 형제라 눌러도 게임판으로 가지 않는다.
+  //  대기 → 첫 입력은 판 시작(놓지 않음) / 플레이 → 블록 놓기 / 판 끝 → 아무 일도 없음
+  function input() {
+    if (state === 'demo' || state === 'ready') startRound();
+    else if (state === 'play') drop();
+  }
+
+  // 터치는 확정 대기: 누른 순간 블록을 세우고(위치 기억), HOLD_MS 안에 두 번째 손가락이 닿거나
+  // 눌림이 취소되면 놓기를 취소한다(두 손가락 확대). 아니면 누른 순간의 위치로 놓는다.
+  const HOLD_MS = 80;
+  let holdTimer = null, holding = false;
+  function cancelHold() {
+    if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
+    holding = false;
+  }
+  canvas.addEventListener('pointerdown', e => {
+    if (e.button !== 0) return;                    // 주 버튼만
+    if (e.pointerType !== 'touch') { input(); return; }
+    if (!e.isPrimary) { cancelHold(); return; }    // 두 번째 손가락 → 취소
+    if (state !== 'play') { input(); return; }     // 시작 입력은 기다리지 않는다
+    if (holding) return;
+    holding = true;
+    holdTimer = setTimeout(() => { holdTimer = null; holding = false; drop(); }, HOLD_MS);
+  });
+  canvas.addEventListener('pointercancel', cancelHold);
+  canvas.addEventListener('keydown', e => {
+    if (e.code !== 'Space' && e.code !== 'Enter') return;
+    e.preventDefault();
+    if (e.repeat) return;                          // 키를 누르고 있어도 한 번만
+    input();
+  });
+  againBtn.addEventListener('click', () => {
+    if (state !== 'over') return;
+    if (performance.now() - resultAt < 500) return;   // 판 끝에 스페이스·엔터를 이어 누르던 손이 카드를 읽기 전에 새 판을 열지 않게
+    closeDialog(result);
+    startRound();
+  });
+
+  // ============ 루프 ============
+  // dt = 60fps 기준으로 환산한 이번 프레임의 길이 (주사율이 달라도 같은 속도).
+  let lastT = 0;
+  function frame(now) {
+    if (now === undefined) now = performance.now();
+    const dt = lastT ? Math.max(0, Math.min((now - lastT) / (1000 / 60), 3)) : 1;
+    lastT = now;
+
+    const flash = Math.max(0, bgFlash); bgFlash *= Math.pow(0.9, dt);
+    core.drawBackdrop(ctx, W, H, hueBase, blocks.length, flash);
+
+    cam += (camTarget - cam) * (1 - Math.pow(1 - 0.08, dt));
+    let sx = 0, sy = 0;
+    if (shake > 0.5) {
+      sx = (Math.random() - .5) * shake;
+      sy = (Math.random() - .5) * shake;
+      shake *= Math.pow(0.88, dt);
+    }
+    ctx.save();
+    ctx.translate(sx, sy);
+
+    const shownBlocks = demo ? demo.blocks : blocks;
+    for (const b of shownBlocks) {
+      const y = layerScreenY(b.y);
+      if (y < -BLOCK_H || y > H + BLOCK_H) continue;
+      core.drawBlock(ctx, b.x, y, b.w, blockColor(b.y), false);
+    }
+
+    // 내 최고 기록 선 (같은 규칙·같은 모드 기록이 있을 때만)
+    if (bestAtStart > 0) {
+      const ly = layerScreenY(bestAtStart);
+      if (ly < 76) {
+        if (!bestPassed) core.drawPinned(ctx, W, 108, `최고 ${bestAtStart}층까지 ${Math.max(0, bestAtStart - floors)}층 남음`);
+      } else if (ly < H + 30) core.drawGuide(ctx, W, ly, `최고 ${bestAtStart}층`, bestPassed);
+    }
+
+    if (demo && demo.mover) {
+      const m = demo.mover;
+      if (!paused) {
+        m.x += m.speed * dt;
+        if (m.x >= demo.target) { m.x = demo.target; demoLand(); }
+      }
+      if (demo.mover) core.drawBlock(ctx, m.x, layerScreenY(1), m.w, blockColor(1, 66), true);
+    }
+    if (demo) {
+      for (const d of demo.debris) {
+        if (!paused && !reduceMotion) { d.vy += 0.6 * dt; d.fall = (d.fall || 0) + d.vy * dt; d.x += d.vx * dt; if (d.rot !== undefined) d.rot += d.vr * dt; }
+        core.drawDebris(ctx, d, layerScreenY(d.layer) + (d.fall || 0), reduceMotion);
+      }
+    }
+
+    if (state === 'play' || state === 'ready') {
+      if (!paused && !holding) {
+        const loX = mover.minX !== undefined ? mover.minX : -20;
+        const hiX = mover.maxX !== undefined ? mover.maxX : W + 20 - mover.w;
+        mover.x += mover.dir * mover.speed * dt;
+        if (mover.x < loX) { mover.x = loX; mover.dir = 1; }
+        if (mover.x > hiX) { mover.x = hiX; mover.dir = -1; }
+      }
+      core.drawBlock(ctx, mover.x, layerScreenY(mover.layer), mover.w, blockColor(mover.layer, 66), true);
+    }
+
+    for (let i = debris.length - 1; i >= 0; i--) {
+      const d = debris[i];
+      if (!paused) {
+        d.vy += 0.6 * dt; d.rot += d.vr * dt;
+        d.fall = (d.fall || 0) + d.vy * dt;
+        d.x += d.vx * dt;
+      }
+      const y = layerScreenY(d.layer) + (d.fall || 0);
+      core.drawDebris(ctx, d, y);
+      if (!paused && y > H + 80) debris.splice(i, 1);
+    }
+
+    for (let i = rings.length - 1; i >= 0; i--) {
+      const r = rings[i];
+      if (!paused) { r.r += (r.max - r.r) * (1 - Math.pow(1 - 0.15, dt)); r.a *= Math.pow(0.92, dt); }
+      core.drawRing(ctx, r, layerScreenY(r.layer));
+      if (r.a < 0.03) rings.splice(i, 1);
+    }
+
+    for (let i = stickers.length - 1; i >= 0; i--) {
+      const s = stickers[i];
+      const t = (now - s.t0) / 700;
+      if (t >= 1) { stickers.splice(i, 1); continue; }
+      core.drawLabel(ctx, s.text, s.x, s.w, W, layerScreenY(s.layer) - (s.off || 0), t, !reduceMotion, s.color);
+    }
+
+    ctx.restore();
+    requestAnimationFrame(frame);
+  }
+
+  // 저장된 값을 불러온다
+  async function loadPrefs() {
+    try {
+      const b = JSON.parse(await store.get(BEST_KEY));
+      if (b && typeof b === 'object') best = b;
+    } catch (e) {}
+    const m = await store.get(MODE_KEY);
+    if (core.isMode(m) && m !== mode && state === 'ready') mode = m;
+    if (state === 'ready') reset();            // 불러온 기록으로 최고 기록 선과 모드 꼬리표를 맞춘다
+    seen = (await store.get(SEEN_KEY)) === '1';
+    if ((await store.get(SOUND_KEY)) === 'on') setSound(true, false);   // 소리는 기본 꺼짐, 켠 상태는 기억한다
+    try { const tp = JSON.parse(await store.get(TIPS_KEY)); if (tp && typeof tp === 'object') tips = tp; } catch (e) {}
+    const t = await store.get(MUSIC_KEY);
+    const i = TRACKS.findIndex(x => x.key === t);
+    if (i >= 0) trackIdx = i;
+    try { const pp = JSON.parse(await store.get(PUBLIC_KEY)); if (pp && typeof pp === 'object') pub = pp; } catch (e) {}
+  }
+
+  reset();
+  frame();
+  canvas.focus({ preventScroll: true });
+
+  // 소개 페이지의 '바로 시작' (?start=1): 시범·대기 없이 첫 블록이 움직이는 진짜 판으로 열고, 주소에서 지운다.
+  // 저장된 값을 먼저 읽은 뒤 연다.
+  loadPrefs().then(() => {
+    if (/[?&]start=1\b/.test(location.search)) {
+      startRound();
+      try { history.replaceState(null, '', location.pathname + location.search.replace(/([?&])start=1&?/, '$1').replace(/[?&]$/, '')); } catch (e) {}
+    } else if (state === 'ready') {
+      if (!seen) enterDemo();                  // 처음 방문: 잘림 시범 한 번
+      else { showTip('화면을 누르면 시작해요', '', W / 2, layerScreenY(1) - 24, 0); }
+    }
+  });
+
+  // 점검용 창구 — 주소에 ?debug 가 있을 때만 생긴다
+  if (debug) {
+    window.__stacker = {
+      get state() { return state; },
+      get floors() { return floors; },
+      get mover() { return mover; },
+      get top() { return blocks[blocks.length - 1]; },
+      get blocks() { return blocks; },
+      get W() { return W; },
+      get holding() { return holding; },
+      get demo() { return demo; },
+      get bestAtStart() { return bestAtStart; },
+      get stickers() { return stickers; },
+      get tip() { return tipEl.classList.contains('show') ? tipEl.textContent : ''; },
+      get tips() { return tips; },
+      get resultOpen() { return result.open; },
+      get sound() { return soundOn; },
+      get oldRows() { return oldRows; },
+      setBest(n) { best = Object.assign({}, best, { [core.bestKey(mode)]: { floors: n, combo: 0, perfects: 0, at: 1 } }); reset(); },
+      setPaused(b) { paused = !!b; },
+      unlock() { lastDrop = 0; },
+      scenario(name) {
+        if (name === 'ready') reset();
+        else if (name === 'play') startRound();
+        else if (name === 'demo') enterDemo(false);
+        else if (name === 'demo-done') enterDemo(true);
+        else throw new Error('모르는 장면: ' + name);
+      },
+    };
+  }
+})();
+</script>
+</body>
+</html>

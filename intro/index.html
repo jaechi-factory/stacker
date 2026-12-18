@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="ko" data-seed-color-mode="dark-only">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'">
+<link rel="icon" href="data:,">
+<title>STACKER · 움직이는 블록을 맞춰 높이 쌓는 게임</title>
+<meta name="description" content="좌우로 움직이는 블록이 아래 블록 위에 오면 눌러서 쌓아요. 어긋나면 튀어나온 만큼 잘리고, 딱 맞게 놓으면 다시 조금 넓어져요. 설치나 로그인 없이 브라우저에서 바로 할 수 있어요.">
+<link rel="canonical" href="https://jaechi-factory.github.io/stacker/intro/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="STACKER">
+<meta property="og:title" content="STACKER · 움직이는 블록을 맞춰 높이 쌓는 게임">
+<meta property="og:description" content="움직이는 블록을 아래 블록에 맞춰 눌러서 높이 쌓아요. 설치나 로그인 없이 바로 할 수 있어요.">
+<meta property="og:url" content="https://jaechi-factory.github.io/stacker/intro/">
+<meta property="og:locale" content="ko_KR">
+<meta name="twitter:card" content="summary">
+<meta name="theme-color" content="#10141f">
+<script>
+  // 이 기기에 새 게임 기록이 있으면 소개를 건너뛰고 게임으로 간다 (주소 끝에 ?stay 를 붙이면 그대로 둔다)
+  try { if (localStorage.getItem('stacker2-best') && !/[?&]stay\b/.test(location.search)) location.replace('../'); } catch (e) {}
+</script>
+<link rel="stylesheet" href="../vendor/seed/base.min.css">
+<link rel="stylesheet" href="../vendor/seed/recipes/action-button.css">
+<link rel="stylesheet" href="../vendor/seed/recipes/snackbar.css">
+<link rel="stylesheet" href="../vendor/seed/recipes/snackbar-region.css">
+<link rel="stylesheet" href="../vendor/seed/recipes/field.css">
+<link rel="stylesheet" href="../vendor/seed/recipes/text-input.css">
+<link rel="stylesheet" href="../vendor/pretendard/pretendardvariable-dynamic-subset.css">
+<link rel="stylesheet" href="../theme.css">
+<style>
+  /* 간격·모서리·글자 크기는 SEED 토큰으로. x1 = 4px */
+  html { scroll-behavior: smooth; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+  body { overflow-x: hidden; line-height: 1.6; word-break: keep-all; overflow-wrap: anywhere; -webkit-text-size-adjust: 100%; }
+  :focus-visible { outline: 3px solid var(--seed-color-stroke-focus-ring); outline-offset: 3px; }
+  .wrap { width: min(100% - var(--seed-dimension-x10), 880px); margin-inline: auto; }
+  header.hero { padding-top: var(--seed-dimension-x12); }
+  h1 { font-size: clamp(44px, 12vw, 72px); font-weight: 800; letter-spacing: .02em; line-height: 1; }
+  .say { font-size: var(--seed-font-size-t8); font-weight: 700; letter-spacing: -0.01em; line-height: 1.45; margin-top: var(--seed-dimension-x5); max-width: 22em; text-wrap: balance; }
+  .say b { color: #ffe27a; font-weight: inherit; white-space: nowrap; }   /* 강조(최대한 높이)는 한 줄에 붙여 둔다 */
+  .sub { font-size: var(--seed-font-size-t5); color: rgba(238,241,248,.78); margin-top: var(--seed-dimension-x2); }
+  .rules { margin-top: var(--seed-dimension-x12); }
+  /* 마지막 칸이 아래 고정 영역에 가리지 않게: 고정 영역 높이(--dock, 스크립트가 잼. 직접 복사 칸이 열리면 커진다) + 48px */
+  main { padding-bottom: calc(var(--dock, 92px) + var(--seed-dimension-x12)); }
+
+  /* 칸: 휴대폰은 1열, 720px부터 2열 */
+  .cells { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--seed-dimension-x6); }
+  @media (min-width: 720px) {
+    header.hero { padding-top: var(--seed-dimension-x16); }
+    .rules { margin-top: var(--seed-dimension-x14); }
+    .cells { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--seed-dimension-x8) var(--seed-dimension-x6); }
+    .cell.wide { grid-column: 1 / -1; }
+  }
+  .cell { display: flex; flex-direction: column; gap: var(--seed-dimension-x3); padding: var(--seed-dimension-x5); border-radius: var(--seed-radius-r5);
+          background: var(--seed-color-bg-layer-floating); box-shadow: inset 0 0 0 1px rgba(238,241,248,.07), 0 1px 2px rgba(0,0,0,.25); }
+  /* 3차: 칸마다 제목 → 그림 → 설명 순서로 읽히게. 제목을 키우고(18 → 22px), 그림은 폭 상한·바탕 녹이기·채도로 한 발 물러나게 */
+  .cell h2 { font-size: var(--seed-font-size-t8); font-weight: 700; letter-spacing: -0.02em; line-height: 1.35; text-wrap: balance; }
+  .cell p { color: rgba(238,241,248,.78); font-size: var(--seed-font-size-t5); line-height: 1.6; text-wrap: pretty; white-space: pre-line; }   /* 설명 속 줄바꿈(\n)을 살린다 */
+  .cell canvas { display: block; width: 100%; aspect-ratio: 300 / 190; border-radius: var(--seed-radius-r3); background: #171c2b; filter: saturate(.8); outline: 1px solid rgba(238,241,248,.08); outline-offset: -1px; }
+  /* 그림 폭 상한: 휴대폰(그림 폭 약 310px)은 그대로라 그림 속 글자가 작아지지 않고, 넓은 칸에서만 그림이 커지지 않게 막는다 */
+  .cell .replay, .cell figure { width: 100%; max-width: 320px; margin-inline: auto; }
+  .cell.wide .replay, .cell.wide figure { max-width: 340px; }
+  .cell.wide canvas { aspect-ratio: 340 / 330; }
+  @media (min-width: 720px) { .cell.wide canvas { aspect-ratio: 620 / 190; } .cell.wide .replay, .cell.wide figure { max-width: 620px; } }
+  .cell figure { display: flex; flex-direction: column; gap: var(--seed-dimension-x1_5); }
+  .cell figcaption { font-size: var(--seed-font-size-t3); color: rgba(238,241,248,.72); text-align: center; }
+  .cell .pair { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--seed-dimension-x3); }
+
+  /* 그림 = 다시 보기 버튼. 누르거나 마우스를 올리면 그 장면을 처음부터 다시 재생 */
+  .replay { position: relative; display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; border-radius: var(--seed-radius-r3); -webkit-tap-highlight-color: transparent; }
+  /* 다시 보기 표시: 그림마다 비어 있는 모서리에(기본 왼쪽 아래) */
+  .replay .again { position: absolute; left: var(--seed-dimension-x2); bottom: var(--seed-dimension-x2); display: inline-flex; align-items: center; gap: var(--seed-dimension-x1);
+          padding: var(--seed-dimension-x1) var(--seed-dimension-x2_5); border-radius: 999px; background: rgba(12,16,26,.78); box-shadow: inset 0 0 0 1px rgba(238,241,248,.14);
+          font-size: var(--seed-font-size-t3); font-weight: 600; line-height: 1.5; color: rgba(238,241,248,.9);
+          transition-property: opacity, transform; transition-duration: 150ms; transition-timing-function: ease-out; }
+  .replay .again.tl { bottom: auto; top: var(--seed-dimension-x2); }
+  .replay .again.tr { bottom: auto; left: auto; top: var(--seed-dimension-x2); right: var(--seed-dimension-x2); }
+  .replay .again svg { width: 14px; height: 14px; }
+  .replay.playing .again { opacity: 0; transform: translateY(2px); }
+  .replay:active canvas { transform: scale(.99); }
+  .replay canvas { transition-property: transform; transition-duration: 120ms; transition-timing-function: ease-out; }
+
+  /* 맨 아래 고정 */
+  .dock { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; background: linear-gradient(0deg, #10141f 72%, rgba(16,20,31,0));
+          padding: var(--seed-dimension-x6) 0 calc(var(--seed-dimension-x4) + env(safe-area-inset-bottom, 0px)); }
+  .dock .wrap { display: flex; gap: var(--seed-dimension-x2_5); }
+  .dock .seed-action-button { flex: 1; text-decoration: none; }
+  .dock .go { flex: 2; }
+  #shareManual { margin-top: var(--seed-dimension-x2_5); }
+  #shareManual[hidden] { display: none; }
+  .snack-slot { bottom: 84px; left: 0; right: 0; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .replay .again, .replay canvas { transition: none; } }
+</style>
+</head>
+<body>
+<main>
+  <header class="hero">
+    <div class="wrap">
+      <h1>STACKER</h1>
+      <p class="say">움직이는 블록을 <b>최대한 높이</b> 쌓는 게임이에요.</p>
+      <p class="sub">설치나 로그인 없이 바로 할 수 있어요.</p>
+    </div>
+  </header>
+  <section class="wrap rules" aria-label="게임 규칙">
+    <div class="cells" id="cells"></div>
+  </section>
+</main>
+<div class="dock">
+  <div class="wrap">
+    <a class="seed-action-button seed-action-button--variant_brandSolid seed-action-button--size_large seed-action-button--layout_withText seed-action-button--size_large-layout_withText go" href="../?start=1">바로 시작</a>
+    <button id="shareBtn" class="seed-action-button seed-action-button--variant_neutralWeak seed-action-button--size_large seed-action-button--layout_withText seed-action-button--size_large-layout_withText" type="button">공유하기</button>
+  </div>
+  <div class="wrap">
+    <div class="seed-field__root" id="shareManual" hidden>
+      <div class="seed-field__header"><span class="seed-field__description" id="shareManualLabel">이 주소를 복사해 보내 주세요</span></div>
+      <label class="seed-text-input__root seed-text-input__root--variant_outline seed-text-input__root--variant_outline-size_large"><input class="seed-text-input__value seed-text-input__value--variant_outline-size_large seed-text-input__value--size_large" id="shareManualInput" readonly aria-labelledby="shareManualLabel"></label>
+    </div>
+  </div>
+  <div class="seed-snackbar-region snack-slot" id="snack" style="position:fixed"></div>
+</div>
+<div id="live" class="sr-only" aria-live="polite"></div>
+
+<script src="../stacker-core.js"></script>
+<script>
+(() => {
+  const core = window.StackerCore;
+  const rm = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const one = window.matchMedia('(max-width: 719px)');      // 1열(휴대폰): 넓은 칸은 위아래로 쌓은 그림
+  const cells = [];
+  const box = document.getElementById('cells');
+  const AGAIN = '<span class="again" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 8a5 5 0 1 1-1.5-3.6"/><path d="M13 2.5v3h-3"/></svg>다시 보기</span>';
+
+  // 칸 만들기: 움직임 줄이기면 누르기 전·뒤 정지 그림 두 장, 아니면 다시 볼 수 있는 그림 한 장
+  for (const sc of core.SCENES) {
+    const el = document.createElement('article'); el.className = 'cell' + (sc.wide ? ' wide' : '');
+    const h = document.createElement('h2'); h.textContent = sc.title;
+    const pic = document.createElement('div'); pic.className = 'pair';
+    el.append(h, pic);
+    if (sc.line) { const p = document.createElement('p'); p.textContent = sc.line; el.append(p); }   // 순위 칸은 설명 없음
+    box.appendChild(el);
+    cells.push({ sc, el, pic, canvases: [], btn: null, visible: false, size: 0, left: 0 });
+  }
+  function build() {
+    const still = rm.matches;
+    for (const c of cells) {
+      c.pic.innerHTML = ''; c.btn = null; c.size = 0; c.left = still ? 0 : RUNS;
+      if (still) {
+        // 움직임 줄이기: 두 장면에 '누르기 전·누른 뒤' 글을 붙인다(게임의 규칙 보기와 같게)
+        const caps = c.sc.caps || ['누르기 전', '누른 뒤'];
+        c.canvases = [0, 1].map(i => {
+          const f = document.createElement('figure'), cv = document.createElement('canvas'), cap = document.createElement('figcaption');
+          cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', caps[i] + ': ' + c.sc.alt[i]); cap.textContent = caps[i];
+          f.append(cv, cap); c.pic.appendChild(f); return cv;
+        });
+      } else {
+        // 그림이 보여 주는 장면을 이름으로 (제목을 되풀이하지 않는다)
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'replay';
+        b.setAttribute('aria-label', '장면 다시 보기. ' + c.sc.alt.join(' '));
+        const cv = document.createElement('canvas'); cv.setAttribute('aria-hidden', 'true');
+        b.append(cv); b.insertAdjacentHTML('beforeend', AGAIN);
+        if (c.sc.badge) b.querySelector('.again').classList.add(c.sc.badge);
+        b.addEventListener('click', () => replay(c));
+        b.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') replay(c); });
+        c.pic.appendChild(b); c.btn = b; c.canvases = [cv];
+      }
+    }
+    layout();
+  }
+
+  // 크기가 바뀔 때만 다시 그린다 (해상도는 화면 배율 최대 2배)
+  function layout(force) {
+    const r = Math.min(window.devicePixelRatio || 1, 2);
+    for (const c of cells) {
+      const w = c.canvases[0].clientWidth;
+      if (!w || (w === c.size && force !== true)) continue;
+      c.size = w;
+      const dims = core.sceneSize(c.sc, one.matches);
+      c.canvases.forEach(cv => { cv.width = Math.round(w * r); cv.height = Math.round(w * r * dims.h / dims.w); });
+      if (c !== cur) drawIdle(c);
+    }
+  }
+  function drawIdle(c) {                   // 재생하지 않을 때: 장면의 끝 모습(움직임 줄이기면 누르기 전·뒤 두 장)
+    if (rm.matches) c.canvases.forEach((cv, i) => core.drawScene(cv.getContext('2d'), cv.width, cv.height, c.sc, c.sc.still[i]));
+    else { const cv = c.canvases[0]; core.drawScene(cv.getContext('2d'), cv.width, cv.height, c.sc, c.sc.idle); }
+    if (c.btn) c.btn.classList.remove('playing');
+  }
+
+  // 재생 규칙
+  // - 한 번에 한 칸만. 화면에 들어온 칸을 위에서부터 차례로 2번씩 재생하고, 끝 모습으로 멈춘다
+  // - 재생 중인 칸이 화면 밖으로 나가면 멈추고, 남은 횟수는 다음에 보일 때 이어서
+  // - 마우스를 올리거나(휴대폰은 누르기) 하면 그 칸을 처음부터 1번 다시. 하던 칸은 남은 횟수를 지킨다
+  const RUNS = 2, HOLD = 700;   // 재생 횟수, 한 번 끝난 뒤 멈춰 보여 주는 시간(ms)
+  let cur = null, manual = false, start = 0, raf = 0;
+  function begin(c, byHand, now) { cur = c; manual = byHand; start = now; c.btn.classList.add('playing'); }
+  function stop() { if (cur) drawIdle(cur); cur = null; manual = false; }
+  function replay(c) {
+    if (rm.matches || !c.btn) return;
+    if (cur === c && manual && performance.now() - start < 300) return;   // 올리자마자 누른 경우 두 번 시작하지 않게
+    stop(); begin(c, true, performance.now()); kick();
+  }
+  function tick(now) {
+    raf = 0;
+    if (rm.matches) return;
+    if (document.hidden) return;                                   // 탭이 보이면 visibilitychange 가 다시 깨운다
+    if (cur && !cur.visible) stop();                               // 화면 밖으로 나가면 멈춤(남은 횟수 그대로)
+    if (!cur) { const n = cells.find(c => c.visible && c.left > 0); if (!n) return; begin(n, false, now); }
+    const el = now - start, p = Math.min(1, el / cur.sc.dur), cv = cur.canvases[0];
+    core.drawScene(cv.getContext('2d'), cv.width, cv.height, cur.sc, p);
+    if (el >= cur.sc.dur + HOLD) {
+      if (manual) stop();
+      else if (--cur.left > 0) start = now;                        // 같은 칸 한 번 더
+      else stop();
+    }
+    raf = requestAnimationFrame(tick);
+  }
+  function kick() { if (!raf && !rm.matches) raf = requestAnimationFrame(tick); }
+
+  const io = new IntersectionObserver(es => {
+    for (const e of es) { const c = cells.find(x => x.el === e.target); if (c) c.visible = e.isIntersecting; }
+    kick();
+  }, { threshold: 0.5 });
+  cells.forEach(c => io.observe(c.el));
+
+  build();
+  core.loadSceneFont().then(() => layout(true));                  // 그림 속 글자도 Pretendard 로 다시 그린다
+  window.addEventListener('resize', layout);
+  new ResizeObserver(() => layout()).observe(box);
+  one.addEventListener('change', () => layout(true));
+  rm.addEventListener('change', () => { cur = null; manual = false; build(); kick(); });
+  document.addEventListener('visibilitychange', kick);
+
+  // 고정 영역 높이를 재서 아래 여백에 반영(직접 복사 칸이 열려도 마지막 칸 글이 가리지 않게)
+  const dock = document.querySelector('.dock');
+  new ResizeObserver(() => document.documentElement.style.setProperty('--dock', dock.offsetHeight + 'px')).observe(dock);
+
+  // 공유
+  const shareBtn = document.getElementById('shareBtn');
+  const man = document.getElementById('shareManual'), manIn = document.getElementById('shareManualInput'), live = document.getElementById('live');
+  function snack(text) {
+    const el = document.createElement('div'); el.className = 'seed-snackbar__root'; el.setAttribute('data-open', '');
+    el.innerHTML = '<div class="seed-snackbar__content"><p class="seed-snackbar__message"></p></div>';
+    el.querySelector('p').textContent = text;
+    document.getElementById('snack').appendChild(el); setTimeout(() => el.remove(), 4000);
+    live.textContent = ''; setTimeout(() => { live.textContent = text; }, 50);   // 화면 읽기 프로그램에도 알린다
+  }
+  const SHARE_TEXT = '움직이는 블록을 맞춰 높이 쌓는 게임 STACKER';
+  shareBtn.addEventListener('click', async () => {
+    const url = new URL('./', location.href).href;
+    const how = await core.share(SHARE_TEXT, url);
+    if (how === 'copied') snack('링크를 복사했어요. 메신저 대화창에 붙여 넣어 보내 주세요');
+    else if (how === 'manual') { manIn.value = SHARE_TEXT + ' ' + url; man.hidden = false; manIn.focus(); manIn.select(); }
+  });
+
+  // 점검용
+  if (/[?&]debug\b/.test(location.search)) window.__intro = { cells, get cur() { return cur; }, get manual() { return manual; }, layout, replay };
+})();
+</script>
+</body>
+</html>
